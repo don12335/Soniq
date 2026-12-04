@@ -83,13 +83,26 @@ export interface HistoryStat {
   lastPlayedAt: string;
 }
 
+// Each play is worth half as much once it is this old. Without it a song played
+// fifty times last year outranks everything heard this week forever, and the
+// recommendations never catch up with what someone is listening to now.
+const WEIGHT_HALF_LIFE_MS = 14 * 24 * 60 * 60 * 1000;
+
+function recencyFactor(listenedAt: string, now: number): number {
+  const at = new Date(listenedAt).getTime();
+  if (!Number.isFinite(at)) return 1;
+  return Math.pow(0.5, Math.max(0, now - at) / WEIGHT_HALF_LIFE_MS);
+}
+
 // tracks ranked by how much they were actually listened to, recent first on ties
 export function topTracks(limit = 10): HistoryStat[] {
   const stats = new Map<string, HistoryStat & { weight: number }>();
+  const now = Date.now();
   for (const item of read()) {
     if (!item.track?.id) continue;
     // a finished play counts more than a partial one; skips barely count
-    const weight = item.completed ? 1 : item.skipped ? 0.1 : Math.max(0.3, item.completionRate);
+    const played = item.completed ? 1 : item.skipped ? 0.1 : Math.max(0.3, item.completionRate);
+    const weight = played * recencyFactor(item.listenedAt, now);
     const existing = stats.get(item.track.id);
     if (existing) {
       existing.plays += 1;
@@ -102,6 +115,28 @@ export function topTracks(limit = 10): HistoryStat[] {
     .sort((a, b) => b.weight - a.weight || b.lastPlayedAt.localeCompare(a.lastPlayedAt))
     .slice(0, limit)
     .map(({ weight: _weight, ...stat }) => stat);
+}
+
+/**
+ * Distinct tracks in the order they were last heard. `topTracks` answers "what
+ * does this person listen to"; this answers "what are they listening to right
+ * now", which is what a recommendation seed needs to stay current.
+ */
+export function recentTracks(limit = 20): HistoryStat[] {
+  const seen = new Map<string, HistoryStat>();
+  for (const item of read()) {
+    const id = item.track?.id;
+    if (!id) continue;
+    const existing = seen.get(id);
+    if (existing) {
+      existing.plays += 1;
+      continue;
+    }
+    // read() is newest first, so the first entry carries the latest timestamp
+    seen.set(id, { track: item.track, plays: 1, lastPlayedAt: item.listenedAt });
+    if (seen.size >= limit) break;
+  }
+  return [...seen.values()];
 }
 
 export function heardTrackIds(): Set<string> {

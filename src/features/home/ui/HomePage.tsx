@@ -4,7 +4,7 @@ import PopularTracksSection from "./PopularTracksSection";
 import { SectionSkeleton } from "./HomePageSkeleton";
 import type { PopularItem } from "../hooks/usePopularTracks";
 import { useRecentlyPlayed } from "../hooks/useRecentlyPlayed";
-import { useHomeCharts, useRecommendations } from "../hooks/useHomeFeed";
+import { useHomeCharts, usePersonalMix, useRecommendations } from "../hooks/useHomeFeed";
 import { useLikedTracks } from "@/features/library/hooks/useLikedTracks";
 import { playerEngine } from "@/features/player";
 import SongCard from "@/features/player/ui/SongCard";
@@ -33,6 +33,8 @@ export default function HomePage() {
   const { data: recentlyPlayed } = useRecentlyPlayed(20);
   const hasPlayedTrack = useSyncExternalStore(subscribeToHistory, hasListeningHistory, () => false);
   const { rows: recommendations, isRefreshingBecause, refreshBecause } = useRecommendations();
+  const personalMix = usePersonalMix();
+  const personalItems = useMemo(() => asTrackItems(personalMix), [personalMix]);
   const forYou = recommendations.find((row) => !row.seed);
   const becauseYouListened = recommendations.find((row) => row.seed);
   // Keep discovery visible while the first personalized radio rows are loading
@@ -166,6 +168,16 @@ export default function HomePage() {
                   })}
                 </div>
               </div>
+            )}
+
+            {personalItems.length > 0 && (
+              <PopularTracksSection
+                title={t("home.fromYoutubeMusic")}
+                subtitle={t("home.fromYoutubeMusicSubtitle")}
+                icon={<SparklesFill className="w-5 h-5 text-red-400" />}
+                items={personalItems}
+                headingMarginTop="mt-[22px]"
+              />
             )}
 
             {forYou && (

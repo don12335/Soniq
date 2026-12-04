@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Track } from "@/shared/types";
 import { subscribeToHistory } from "@/shared/api/localHistory";
+import { isSignedInToYoutube, subscribeToYoutubeAuth } from "@/shared/media/innertube/youtubeAuth";
+import { fetchPersonalMix } from "../lib/personalFeed";
 import type { PopularArtistItem } from "./usePopularTracks";
 import {
   fetchChartsOverview,
@@ -85,6 +87,45 @@ export function useHomeCharts(enabled = true) {
   }, [enabled]);
 
   return { data, isLoading };
+}
+
+// The YouTube Music home feed is only available while signed in, and it changes
+// on YouTube's schedule rather than Soniq's, so it gets its own short cadence.
+const PERSONAL_REFRESH_MS = 30 * 60 * 1000;
+let personalCache: { tracks: Track[]; fetchedAt: number } | null = null;
+
+export function usePersonalMix() {
+  const signedIn = useSyncExternalStore(
+    subscribeToYoutubeAuth,
+    isSignedInToYoutube,
+    isSignedInToYoutube,
+  );
+  const [tracks, setTracks] = useState<Track[]>(() => (signedIn ? personalCache?.tracks ?? [] : []));
+
+  useEffect(() => {
+    if (!signedIn) {
+      personalCache = null;
+      setTracks([]);
+      return;
+    }
+    if (personalCache && Date.now() - personalCache.fetchedAt < PERSONAL_REFRESH_MS) {
+      setTracks(personalCache.tracks);
+      return;
+    }
+    const controller = new AbortController();
+    fetchPersonalMix(20, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted || next.length === 0) return;
+        personalCache = { tracks: next, fetchedAt: Date.now() };
+        setTracks(next);
+      })
+      .catch(() => {
+        // the local rows below already cover the page when YouTube says no
+      });
+    return () => controller.abort();
+  }, [signedIn]);
+
+  return tracks;
 }
 
 let mixRequest: Promise<RecommendationRow | null> | null = null;
