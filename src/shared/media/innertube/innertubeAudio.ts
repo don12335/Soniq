@@ -6,12 +6,15 @@ import { getCapabilities } from "@/shared/platform";
 import { resetWebRemixSession, resolveWebRemixAudioStream } from "./webRemixAudio";
 import {
   extractAudioFormats,
+  extractMuxedAudioFormats,
   playabilityError,
   requiresBotCheck,
   selectBestAudioFormat,
   toResolvedStream,
+  type AudioFormat,
   type ResolvedAudioStream,
 } from "./innertubeAudioFormats";
+import { rememberVideoFormats } from "./innertubeVideo";
 
 export type { ResolvedAudioStream } from "./innertubeAudioFormats";
 
@@ -89,6 +92,12 @@ export function toVideoId(trackId: string): string | null {
   return /^[a-zA-Z0-9_-]{11}$/.test(videoId) ? videoId : null;
 }
 
+// Every muxed rendition carries the same song, so the cheapest one to download
+// wins: the picture is thrown away either way.
+function smallestMuxed(formats: AudioFormat[]): AudioFormat | null {
+  return [...formats].sort((a, b) => a.bitrate - b.bitrate)[0] ?? null;
+}
+
 async function resolveWithProfile(
   videoId: string,
   profile: InnertubeProfile,
@@ -103,7 +112,10 @@ async function resolveWithProfile(
   }
   const unplayable = playabilityError(response);
   if (unplayable) throw new InnertubeError(unplayable, 403);
-  const best = selectBestAudioFormat(extractAudioFormats(response), options.preferredCodec);
+  rememberVideoFormats(videoId, response);
+  const best =
+    selectBestAudioFormat(extractAudioFormats(response), options.preferredCodec) ??
+    smallestMuxed(extractMuxedAudioFormats(response));
   if (!best) throw new InnertubeError(`${profile.clientName} returned no direct audio formats.`, 502);
   const stream = toResolvedStream(best);
   await assertStreamReachable(stream.url, stream.contentLength, options.signal);

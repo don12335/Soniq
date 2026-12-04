@@ -44,6 +44,28 @@ export function extractAudioFormats(playerResponse: unknown): AudioFormat[] {
     .filter((format): format is AudioFormat => Boolean(format));
 }
 
+// A muxed MP4 (itag 18/22) is the one rendition some videos still offer when the
+// adaptive audio ladder is missing or empty. <audio> plays its AAC track and
+// ignores the picture, so it is reported as audio to keep the rest of the
+// pipeline, including the on-disk cache, treating it like any other stream.
+function toMuxedAudioFormat(raw: unknown): AudioFormat | null {
+  const format = asRecord(raw);
+  if (!format) return null;
+  const { itag, url, mimeType } = format;
+  if (typeof itag !== "number" || typeof url !== "string" || typeof mimeType !== "string") return null;
+  if (!mimeType.includes("mp4")) return null;
+  if (!format.audioQuality && !format.audioSampleRate) return null;
+  const bitrate = typeof format.bitrate === "number" ? format.bitrate : Number(format.averageBitrate) || 0;
+  return { itag, url, mimeType: "audio/mp4", bitrate };
+}
+
+export function extractMuxedAudioFormats(playerResponse: unknown): AudioFormat[] {
+  const streamingData = asRecord(asRecord(playerResponse)?.streamingData);
+  return asArray(streamingData?.formats)
+    .map(toMuxedAudioFormat)
+    .filter((format): format is AudioFormat => Boolean(format));
+}
+
 export function selectBestAudioFormat(formats: AudioFormat[], preferredCodec?: "opus" | "aac"): AudioFormat | null {
   if (formats.length === 0) return null;
   const order = preferredCodec === "aac" ? [140, 139, 251, 250, 249] : PREFERRED_ITAGS;

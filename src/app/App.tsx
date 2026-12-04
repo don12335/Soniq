@@ -14,6 +14,7 @@ import { AppRoutes } from "./routes";
 import DeeplinkHandler from "./DeeplinkHandler";
 import EnvironmentWarning from "./EnvironmentWarning";
 import { ConnectivityWall } from "@/features/connectivity";
+import { VideoStage } from "@/features/video";
 import { isElectron, isMobileLayout } from "@/shared/platform";
 import "./globals.css";
 import "./soniq-liquid.css";
@@ -104,6 +105,7 @@ export default function App() {
                   <ConnectivityWall />
                   <AuthLock>
                     <AppRoutes />
+                    <VideoStage />
                   </AuthLock>
                 </WindowAnimationContainer>
               </RootErrorBoundary>
