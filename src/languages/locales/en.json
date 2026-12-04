@@ -210,6 +210,8 @@
     "dailyMixesSubtitle": "Fresh playlists curated around your favorite artists and genres",
     "recommendedForYou": "Recommended for you",
     "basedOnYourListening": "Based on your listening history",
+    "fromYoutubeMusic": "From YouTube Music",
+    "fromYoutubeMusicSubtitle": "Your account's own recommendations",
     "refreshRecommendations": "Refresh",
     "becauseYouListened": "Because you listened to “{title}”",
     "trendingInTaiwan": "Trending in Taiwan",
@@ -1086,5 +1088,30 @@
     "count": "{count} of {total}",
     "no_results": "No tracks match “{query}”",
     "clear": "Clear search"
+  },
+  "video": {
+    "expand": "Expand video",
+    "collapse": "Shrink video",
+    "close": "Hide video",
+    "setting": "Music videos",
+    "setting_hint": "Show the picture in a corner preview when a track is a music video"
+  },
+  "youtube": {
+    "title": "YouTube Music account",
+    "description": "Sign in to use your own recommendations, library and listening history, and to play tracks that need an account.",
+    "sign_in": "Sign in",
+    "sign_out": "Sign out",
+    "signing_in": "Waiting for approval…",
+    "cancel": "Cancel",
+    "code_instructions": "Open {url} and enter this code:",
+    "copy_code": "Copy code",
+    "copied": "Code copied",
+    "open_page": "Open page",
+    "signed_in": "Signed in to YouTube Music",
+    "sign_in_failed": "Sign-in failed",
+    "sync_library": "Sync likes and playlists",
+    "sync_library_hint": "Read your YouTube Music library and send likes back to it",
+    "sync_history": "Send listening history",
+    "sync_history_hint": "Report plays to YouTube Music so its recommendations learn from them"
   }
 }
