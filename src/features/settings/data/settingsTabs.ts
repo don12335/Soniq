@@ -91,3 +91,6 @@ export const SETTING_ITEMS: { tabId: TabId; titleKey: string; descKey?: string }
 
 // Tabs for features that only exist in the desktop (Electron) app.
 export const MOBILE_HIDDEN_TABS: ReadonlySet<TabId> = new Set<TabId>(["Shortcuts", "Overlay", "Discord", "Customization"]);
+
+// The desktop shell reaches accounts from the sidebar profile button instead.
+export const DESKTOP_HIDDEN_TABS: ReadonlySet<TabId> = new Set<TabId>(["Account"]);

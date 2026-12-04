@@ -104,6 +104,12 @@ interface ModalState {
   openSettings: () => void;
   closeSettings: () => void;
   toggleSettings: () => void;
+
+  // Account modal
+  accountOpen: boolean;
+  openAccount: () => void;
+  closeAccount: () => void;
+  toggleAccount: () => void;
 }
 
 export const useModalStore = create<ModalState>((set) => ({
@@ -191,4 +197,9 @@ export const useModalStore = create<ModalState>((set) => ({
   openSettings: () => set({ settingsOpen: true }),
   closeSettings: () => set({ settingsOpen: false }),
   toggleSettings: () => set((state) => ({ settingsOpen: !state.settingsOpen })),
+
+  accountOpen: false,
+  openAccount: () => set({ accountOpen: true }),
+  closeAccount: () => set({ accountOpen: false }),
+  toggleAccount: () => set((state) => ({ accountOpen: !state.accountOpen })),
 }));

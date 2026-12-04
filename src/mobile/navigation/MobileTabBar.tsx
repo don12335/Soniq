@@ -25,6 +25,8 @@ export default function MobileTabBar({ translucent = false }: { translucent?: bo
 
   return (
     <nav
+      // The video preview measures this to float above the bottom chrome.
+      data-player-dock=""
       className={`soniq-mobile-tabbar absolute inset-x-0 bottom-0 z-[40] flex items-stretch border-t backdrop-blur-xl in-data-[keyboard=open]:hidden ${
         // over a wallpaper / gradient background the bar is glass instead of the page colour
         translucent ? "border-white/10 bg-black/35" : "border-border-primary/40 bg-bg-primary/85"

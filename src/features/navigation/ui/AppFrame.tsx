@@ -41,7 +41,7 @@ import {
   CreatePlaylistModal,
   useModalStore,
 } from "@/features/library";
-import { SettingsModal } from "@/features/settings";
+import { AccountModal, SettingsModal } from "@/features/settings";
 import { UpdateModal, UpdateToastBridge } from "@/features/updater";
 
 
@@ -710,6 +710,7 @@ export default function AppFrame({ children }: AppFrameProps) {
       <CreatePlaylistModal />
       <ImportReviewModal />
       <SettingsModal />
+      <AccountModal />
       <UpdateModal />
       <UpdateToastBridge />
       <WindowControls
