@@ -5,9 +5,14 @@ import Dialog from "@/shared/ui/Dialog";
 import { useTranslation, getTranslationsForAllLocales } from "@/languages";
 import { useModalStore } from "@/features/library";
 import { SettingsTabContent, useSettingsTabText } from "./SettingsTabContent";
-import { SETTING_ITEMS, TAB_GROUPS, TAB_ICONS, type TabId } from "../data/settingsTabs";
+import { DESKTOP_HIDDEN_TABS, SETTING_ITEMS, TAB_GROUPS, TAB_ICONS, type TabId } from "../data/settingsTabs";
 
 const font = { fontFamily: "var(--font-inter), sans-serif" } as const;
+
+const DESKTOP_GROUPS = TAB_GROUPS.map((group) => ({
+  ...group,
+  ids: group.ids.filter((id) => !DESKTOP_HIDDEN_TABS.has(id)),
+})).filter((group) => group.ids.length > 0);
 
 export default function SettingsModal() {
   const { t } = useTranslation();
@@ -76,13 +81,14 @@ export default function SettingsModal() {
       }
     });
 
+    DESKTOP_HIDDEN_TABS.forEach((tabId) => set.delete(tabId));
     return set;
   }, [searchQuery]);
 
   const filteredGroups = useMemo(() => {
-    if (!matchingTabIds) return TAB_GROUPS;
+    if (!matchingTabIds) return DESKTOP_GROUPS;
 
-    return TAB_GROUPS.map((group) => {
+    return DESKTOP_GROUPS.map((group) => {
       const ids = group.ids.filter((id) => matchingTabIds.has(id));
       return { ...group, ids };
     }).filter((group) => group.ids.length > 0);
@@ -91,7 +97,7 @@ export default function SettingsModal() {
   useEffect(() => {
     if (!searchQuery.trim()) return;
     if (matchingTabIds && matchingTabIds.size > 0 && !matchingTabIds.has(activeTab)) {
-      const firstMatch = TAB_GROUPS.flatMap((g) => g.ids).find((id) => matchingTabIds.has(id));
+      const firstMatch = DESKTOP_GROUPS.flatMap((g) => g.ids).find((id) => matchingTabIds.has(id));
       if (firstMatch) {
         setActiveTab(firstMatch);
       }

@@ -2,6 +2,7 @@ import { selectEffectiveBackground, selectBlockConfig } from "@/features/setting
 import { memo } from "react";
 import AppImage from "@/features/covers/ui/AppImage";
 import { Link, useLocation } from "react-router-dom";
+import { User3Fill } from "@mingcute/react";
 import { sidebarNavItems } from "../data/navigation";
 // Soniq has a single black-and-white mark, so the old colour variants are gone
 import logo from "@/assets/soniq-mark.png";
@@ -22,6 +23,8 @@ function Sidebar({ searchOpen, onSearchToggle }: SidebarProps) {
   const { t } = useTranslation();
   const settingsOpen = useModalStore((state) => state.settingsOpen);
   const toggleSettings = useModalStore((state) => state.toggleSettings);
+  const accountOpen = useModalStore((state) => state.accountOpen);
+  const toggleAccount = useModalStore((state) => state.toggleAccount);
 
   const isRouteActive = (href: string) => {
     if (href === "/") {
@@ -98,6 +101,24 @@ function Sidebar({ searchOpen, onSearchToggle }: SidebarProps) {
       );
       });
 
+  const renderAccountButton = () => (
+    <Tooltip content={t("common.sidebar.account") || "Account"} side="right" sideOffset={12}>
+      <button
+        type="button"
+        aria-pressed={accountOpen}
+        onClick={toggleAccount}
+        className="group relative inline-flex items-center justify-center bg-transparent border-0 p-0 cursor-pointer active:scale-[0.96] transition-transform duration-100"
+      >
+        <User3Fill
+          size={26}
+          className={`relative z-10 text-text-primary transition-opacity duration-150 ease-out ${
+            accountOpen ? "opacity-100" : "opacity-55 group-hover:opacity-90"
+          }`}
+        />
+      </button>
+    </Tooltip>
+  );
+
   const renderSettingsButton = () => {
     const settingsItem = sidebarNavItems.find((item) => item.id === "settings");
     if (!settingsItem) return null;
@@ -165,7 +186,8 @@ function Sidebar({ searchOpen, onSearchToggle }: SidebarProps) {
           {renderNavItems()}
         </nav>
 
-        <div className="pt-[16px] pb-[16px] shrink-0 flex justify-center items-center">
+        <div className="pt-[16px] pb-[16px] shrink-0 flex flex-col justify-center items-center gap-[22px]">
+          {renderAccountButton()}
           {renderSettingsButton()}
         </div>
       </div>
