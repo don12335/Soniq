@@ -12,6 +12,7 @@ import {
 } from "./tabs";
 import type { TabId } from "../data/settingsTabs";
 import CloudAccountSection from "./tabs/CloudAccountSection";
+import YoutubeAccountSection from "./tabs/YoutubeAccountSection";
 
 export function useSettingsTabText() {
   const { t } = useTranslation();
@@ -55,7 +56,12 @@ export function SettingsTabContent({ tabId: activeTab, searchQuery = "" }: { tab
       {activeTab === "Appearance" && <AppearanceTab searchQuery={searchQuery} />}
       {activeTab === "Customization" && <CustomizationTab searchQuery={searchQuery} />}
       {activeTab === "Audio" && <AudioTab searchQuery={searchQuery} />}
-      {activeTab === "Account" && <CloudAccountSection />}
+      {activeTab === "Account" && (
+        <div className="flex flex-col gap-[16px]">
+          <CloudAccountSection />
+          <YoutubeAccountSection />
+        </div>
+      )}
       {activeTab === "Storage" && <StorageTab searchQuery={searchQuery} />}
       {activeTab === "About" && <AboutTab searchQuery={searchQuery} />}
     </>

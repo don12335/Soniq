@@ -1,4 +1,5 @@
 import { getClientVisitorData } from "@/shared/api/visitorSession";
+import { getYoutubeAccessToken, invalidateYoutubeAccessToken } from "./youtubeAuth";
 
 export type InnertubeEndpoint = "search" | "browse" | "next" | "player";
 
@@ -48,7 +49,11 @@ function buildClientContext(profile: InnertubeProfile, visitorData: string): Rec
   };
 }
 
-function buildHeaders(profile: InnertubeProfile, visitorData: string): Record<string, string> {
+function buildHeaders(
+  profile: InnertubeProfile,
+  visitorData: string,
+  accessToken: string | null,
+): Record<string, string> {
   return {
     "content-type": "application/json",
     accept: "application/json",
@@ -56,6 +61,7 @@ function buildHeaders(profile: InnertubeProfile, visitorData: string): Record<st
     "x-youtube-client-version": profile.clientVersion,
     "x-origin": profile.origin,
     ...(visitorData ? { "x-goog-visitor-id": visitorData } : {}),
+    ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
     ...(profile.userAgent ? { [USER_AGENT_HEADER_OVERRIDE]: profile.userAgent } : {}),
   };
 }
@@ -87,17 +93,28 @@ export async function postInnertube(
     },
   };
 
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: buildHeaders(profile, visitorData),
-      body: JSON.stringify(payload),
-      signal: options.signal,
-    });
-  } catch (error) {
-    if (options.signal?.aborted) throw error;
-    throw new InnertubeError("YouTube Music is unreachable.", 0);
+  const send = async (accessToken: string | null): Promise<Response> => {
+    try {
+      return await fetch(url, {
+        method: "POST",
+        headers: buildHeaders(profile, visitorData, accessToken),
+        body: JSON.stringify(payload),
+        signal: options.signal,
+      });
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      throw new InnertubeError("YouTube Music is unreachable.", 0);
+    }
+  };
+
+  const accessToken = await getYoutubeAccessToken();
+  let response = await send(accessToken);
+
+  // A rejected token must not take the catalog down with it: drop the cached one
+  // and repeat the request as a guest, which is how a signed-out install works.
+  if (accessToken && (response.status === 401 || response.status === 403)) {
+    invalidateYoutubeAccessToken();
+    response = await send(null);
   }
 
   if (!response.ok) {
