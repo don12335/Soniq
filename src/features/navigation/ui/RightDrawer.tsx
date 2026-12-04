@@ -601,7 +601,7 @@ function RightDrawer({ activeTab, onTabChange, onClose }: RightDrawerProps) {
             className={`bg-clip-text text-transparent ${className}`}
             style={{
               backgroundImage:
-                "linear-gradient(to right, var(--color-text-primary) 0%, var(--color-text-tertiary) 0%)",
+                "linear-gradient(to right, var(--color-text-primary) -40.0%, var(--color-text-tertiary) 0.0%)",
               transform: "none",
             }}
             ref={(el) => {

@@ -1,5 +1,8 @@
 import { useEffect, useRef, useCallback } from "react";
 
+// Width of the gradient band that fills a word, as a percentage of the word.
+const FEATHER_PCT = 40;
+
 export interface LyricsWord {
   timeMs: number;
   endMs: number;
@@ -210,7 +213,13 @@ export function useLyricsAnimator({
               progress = 0;
             }
 
-            const bg = `linear-gradient(to right, var(--color-text-primary) ${progress.toFixed(1)}%, var(--color-text-tertiary) ${progress.toFixed(1)}%)`;
+            // The fill runs through a soft band rather than a hard edge. The
+            // band is remapped so a word is still untouched at 0 and full at 100.
+            const center =
+              -FEATHER_PCT / 2 + (progress * (100 + FEATHER_PCT)) / 100;
+            const from = (center - FEATHER_PCT / 2).toFixed(1);
+            const to = (center + FEATHER_PCT / 2).toFixed(1);
+            const bg = `linear-gradient(to right, var(--color-text-primary) ${from}%, var(--color-text-tertiary) ${to}%)`;
 
             if (span.style.backgroundImage !== bg) {
               span.style.backgroundImage = bg;
