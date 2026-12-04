@@ -210,6 +210,8 @@
     "dailyMixesSubtitle": "根據你最愛的藝人和曲風精心打造的全新播放清單",
     "recommendedForYou": "為你推薦",
     "basedOnYourListening": "根據你的聆聽紀錄",
+    "fromYoutubeMusic": "來自 YouTube Music",
+    "fromYoutubeMusicSubtitle": "你帳號本身的推薦",
     "refreshRecommendations": "換一批",
     "becauseYouListened": "因為你聽了「{title}」",
     "trendingInTaiwan": "台灣熱門",
@@ -1085,5 +1087,30 @@
     "count": "{count} / {total}",
     "no_results": "沒有符合「{query}」的歌曲",
     "clear": "清除搜尋"
+  },
+  "video": {
+    "expand": "放大影片",
+    "collapse": "縮小影片",
+    "close": "隱藏影片",
+    "setting": "音樂影片",
+    "setting_hint": "歌曲有影片版時，在角落顯示影片預覽"
+  },
+  "youtube": {
+    "title": "YouTube Music 帳號",
+    "description": "登入後可使用你自己的推薦、媒體庫與聆聽紀錄，也能播放需要帳號的歌曲。",
+    "sign_in": "登入",
+    "sign_out": "登出",
+    "signing_in": "等待授權…",
+    "cancel": "取消",
+    "code_instructions": "開啟 {url} 並輸入這組代碼：",
+    "copy_code": "複製代碼",
+    "copied": "已複製代碼",
+    "open_page": "開啟頁面",
+    "signed_in": "已登入 YouTube Music",
+    "sign_in_failed": "登入失敗",
+    "sync_library": "同步喜歡與播放清單",
+    "sync_library_hint": "讀取你的 YouTube Music 媒體庫，並把喜歡同步回去",
+    "sync_history": "回傳聆聽紀錄",
+    "sync_history_hint": "把播放紀錄回報給 YouTube Music，讓它的推薦學習你的口味"
   }
 }

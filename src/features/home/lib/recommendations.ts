@@ -1,5 +1,5 @@
 import { api, toClientTrack } from "@/shared/api";
-import { heardTrackIds, listHistory, topTracks } from "@/shared/api/localHistory";
+import { heardTrackIds, listHistory, recentTracks, topTracks } from "@/shared/api/localHistory";
 import { toVideoId } from "@/shared/media/innertube";
 import type { Track } from "@/shared/types";
 
@@ -11,8 +11,11 @@ export interface RecommendationRow {
 const CACHE_KEY = "soniq_home_recommendations_v4";
 // Both recommendation rows use the same cadence on desktop and mobile.
 // New listens influence the next refresh without replacing a row immediately.
-export const RECOMMENDATION_REFRESH_MS = 3 * 60 * 60 * 1000;
-const MAX_MIX_SEEDS = 4;
+export const RECOMMENDATION_REFRESH_MS = 45 * 60 * 1000;
+const MAX_MIX_SEEDS = 5;
+// Seats held for the newest listens. The rest of the mix is sampled from the
+// whole history, which on its own keeps answering with months-old taste.
+const RECENT_MIX_SEEDS = 2;
 const TRACKS_PER_ROW = 15;
 const MIN_TRACKS_PER_ROW = 5;
 
@@ -97,26 +100,45 @@ function stableUnit(id: string): number {
 
 // Stable weighted sampling covers the whole history. A new song adds one
 // candidate; it cannot reshuffle every existing seed just by being recent.
+// `recent` is layered on top: those tracks hold the first seats so the mix
+// always says something about this week, not only about the all-time favourites.
 export function pickSeeds(
-  history: Track[], liked: Track[], playsById: ReadonlyMap<string, number> = new Map(),
+  history: Track[],
+  liked: Track[],
+  playsById: ReadonlyMap<string, number> = new Map(),
+  recent: Track[] = [],
 ): Track[] {
+  const seeds = new Map<string, Track>();
+  for (const track of recent) {
+    if (seeds.size >= RECENT_MIX_SEEDS) break;
+    if (toVideoId(track.id)) seeds.set(track.id, track);
+  }
+
   const unique = new Map<string, Track>();
   for (const track of history) {
     if (toVideoId(track.id)) unique.set(track.id, track);
   }
   const sampled = [...unique.values()]
+    .filter((track) => !seeds.has(track.id))
     .sort((a, b) => {
       const priority = (track: Track) =>
         -Math.log(stableUnit(track.id)) / Math.min(3, Math.sqrt(playsById.get(track.id) ?? 1));
       return priority(a) - priority(b) || a.id.localeCompare(b.id);
-    })
-    .slice(0, MAX_MIX_SEEDS);
-  if (sampled.length < MAX_MIX_SEEDS) {
-    const likedPool = liked.filter((track) => toVideoId(track.id) && !unique.has(track.id))
-      .sort((a, b) => stableUnit(b.id) - stableUnit(a.id));
-    sampled.push(...likedPool.slice(0, MAX_MIX_SEEDS - sampled.length));
+    });
+  for (const track of sampled) {
+    if (seeds.size >= MAX_MIX_SEEDS) break;
+    seeds.set(track.id, track);
   }
-  return sampled;
+
+  if (seeds.size < MAX_MIX_SEEDS) {
+    const likedPool = liked.filter((track) => toVideoId(track.id) && !seeds.has(track.id))
+      .sort((a, b) => stableUnit(b.id) - stableUnit(a.id));
+    for (const track of likedPool) {
+      if (seeds.size >= MAX_MIX_SEEDS) break;
+      seeds.set(track.id, track);
+    }
+  }
+  return [...seeds.values()];
 }
 
 async function loadLikedTracks(): Promise<Track[]> {
@@ -171,7 +193,12 @@ export async function buildMixedRecommendations(
   const stats = topTracks(500);
   const history = stats.map((stat) => toClientTrack(stat.track));
   const liked = await loadLikedTracks();
-  const seeds = pickSeeds(history, liked, new Map(stats.map((stat) => [stat.track.id, stat.plays])));
+  const seeds = pickSeeds(
+    history,
+    liked,
+    new Map(stats.map((stat) => [stat.track.id, stat.plays])),
+    recentTracks(RECENT_MIX_SEEDS * 4).map((stat) => toClientTrack(stat.track)),
+  );
   if (!seeds.length) return null;
 
   const excluded = baseExclusions(seeds, liked);
@@ -214,13 +241,20 @@ export async function buildBecauseRecommendation(
 ): Promise<RecommendationRow | null> {
   const history = historyTracks();
   const liked = await loadLikedTracks();
-  const candidates = shuffle(
-    [...new Map([...history, ...liked].filter((track) => toVideoId(track.id))
-      .map((track) => [track.id, track])).values()], random,
-  );
+  // This is the row that is meant to move, so it reads from the newest listens
+  // first and only falls back to the wider history when those run out.
+  const recent = recentTracks(12).map((stat) => toClientTrack(stat.track));
+  const candidates = [
+    ...recent,
+    ...shuffle(
+      [...new Map([...history, ...liked].filter((track) => toVideoId(track.id))
+        .map((track) => [track.id, track])).values()], random,
+    ),
+  ].filter((track) => toVideoId(track.id));
+  const deduped = [...new Map(candidates.map((track) => [track.id, track])).values()];
   const ordered = [
-    ...candidates.filter((track) => track.id !== previous?.seed?.id),
-    ...candidates.filter((track) => track.id === previous?.seed?.id),
+    ...deduped.filter((track) => track.id !== previous?.seed?.id),
+    ...deduped.filter((track) => track.id === previous?.seed?.id),
   ].slice(0, 4);
   if (!ordered.length) return null;
 

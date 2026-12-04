@@ -5,6 +5,13 @@ export {
   type ResolvedAudioStream,
   type ResolveAudioOptions,
 } from "./innertubeAudio";
+export {
+  resolveDirectVideoStream,
+  peekHasWatchableVideo,
+  resetVideoFormatCache,
+  type ResolvedVideoStream,
+  type ResolveVideoOptions,
+} from "./innertubeVideo";
 export { postInnertube, InnertubeError, USER_AGENT_HEADER_OVERRIDE } from "./innertubeClient";
 export { searchRaw, searchCatalog, type InnertubeSearchFilter } from "./innertubeSearch";
 export { videoThumbnailCover } from "./innertubeThumbnail";

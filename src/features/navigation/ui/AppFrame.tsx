@@ -437,6 +437,8 @@ export default function AppFrame({ children }: AppFrameProps) {
             // Above the right drawer (z-50) so the player's volume/speed/queue
             // popups, which live in this stacking context, aren't hidden by it.
             className="relative z-[55] w-full shrink-0"
+            // The video preview measures this to float above the player.
+            data-player-dock=""
           >
             <MiniPlayer
               embedded
