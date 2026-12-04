@@ -105,8 +105,11 @@ export default function App() {
                   <ConnectivityWall />
                   <AuthLock>
                     <AppRoutes />
-                    <VideoStage />
                   </AuthLock>
+                  {/* Outside the shells: the desktop one routes children through
+                      a keyed page transition, and the phone one renders its own
+                      routes and drops them. */}
+                  <VideoStage />
                 </WindowAnimationContainer>
               </RootErrorBoundary>
             </ToastProvider>

@@ -144,6 +144,7 @@ export default function MobileShell() {
 
       {shouldShowMiniPlayer && (
         <div
+          data-player-dock=""
           className="absolute inset-x-0 z-[41] in-data-[keyboard=open]:hidden"
           style={{ bottom: "calc(var(--m-tab-h) + var(--safe-bottom) + 6px)" }}
         >

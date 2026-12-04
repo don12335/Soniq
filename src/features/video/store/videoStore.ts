@@ -14,10 +14,14 @@ export interface VideoStore {
   trackId: string | null;
   url: string | null;
   aspectRatio: number;
+  /** How far the preview was dragged away from its corner above the player. */
+  offsetX: number;
+  offsetY: number;
 
   setEnabled: (enabled: boolean) => void;
   toggleEnabled: () => void;
   setExpanded: (expanded: boolean) => void;
+  setOffset: (offsetX: number, offsetY: number) => void;
   dismissCurrent: () => void;
   beginLoad: (trackId: string) => void;
   setStream: (trackId: string, url: string, aspectRatio: number) => void;
@@ -37,6 +41,8 @@ export const useVideoStore = create<VideoStore>()(
       trackId: null,
       url: null,
       aspectRatio: 16 / 9,
+      offsetX: 0,
+      offsetY: 0,
 
       setEnabled: (enabled) =>
         set(
@@ -46,6 +52,7 @@ export const useVideoStore = create<VideoStore>()(
         ),
       toggleEnabled: () => get().setEnabled(!get().enabled),
       setExpanded: (expanded) => set({ expanded }),
+      setOffset: (offsetX, offsetY) => set({ offsetX, offsetY }),
       dismissCurrent: () => set({ dismissedTrackId: get().trackId, expanded: false }),
 
       beginLoad: (trackId) => {
@@ -66,7 +73,11 @@ export const useVideoStore = create<VideoStore>()(
     {
       name: VIDEO_SESSION_STORAGE_KEY,
       storage: createJSONStorage(() => debouncedStorage),
-      partialize: (state) => ({ enabled: state.enabled }),
+      partialize: (state) => ({
+        enabled: state.enabled,
+        offsetX: state.offsetX,
+        offsetY: state.offsetY,
+      }),
     },
   ),
 );
