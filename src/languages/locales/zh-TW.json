@@ -221,6 +221,7 @@
   "library": {
     "title": "音樂庫",
     "liked_songs": "喜歡的歌曲",
+    "history": "播放紀錄",
     "song": "首歌曲",
     "songs": "首歌曲",
     "track": "首歌曲",

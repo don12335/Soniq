@@ -221,6 +221,7 @@
   "library": {
     "title": "Library",
     "liked_songs": "Liked Songs",
+    "history": "History",
     "song": "song",
     "songs": "songs",
     "track": "track",

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, memo, Suspense } fro
 import { useVirtualizer } from "@tanstack/react-virtual";
 import PlaylistPageSkeleton from "./PlaylistPageSkeleton";
 import { useToast, ReorderDropPlaceholder, FloatingDragCard, EntitySidebar, SIDEBAR_TITLE_CLASS, SIDEBAR_SUBTITLE_CLASS } from "@/shared/ui";
+import { MediaBanner } from "./MediaBanner";
 import {
   AddLine,
   PlayFill,
@@ -522,9 +523,23 @@ function LibraryPlaylistContent() {
               isReady ? "opacity-100" : "opacity-0 pointer-events-none"
             }`}
           >
-            <div className="relative z-10 flex flex-row items-stretch gap-[16px] pl-[32px] pr-[16px] h-full w-full min-h-0 box-border mobile:flex-col mobile:items-stretch mobile:gap-[8px] mobile:px-[16px] mobile:overflow-y-auto mobile:overflow-x-hidden">
-              <div
-                className="shrink-0 w-[280px] self-start pt-[56px] pb-[24px] mobile:w-full mobile:self-stretch mobile:pb-[8px]"
+            <div className="relative z-10 flex h-full w-full min-h-0 flex-col box-border mobile:overflow-y-auto">
+              {viewData && (
+                <MediaBanner
+                  coverUrl={viewData.coverUrl}
+                  title={viewData.title}
+                  subtitle={viewData.bio}
+                  meta={`${currentTracks.length} ${t("library.tracks")}`}
+                  playLabel={t("common.play_all")}
+                  queueLabel={t("common.add_to_queue")}
+                  onPlay={handlePlayAll}
+                  onShuffle={handleShufflePlay}
+                  onAddToQueue={handleAddToQueue}
+                />
+              )}
+              <div className="flex min-h-0 flex-1 flex-row mobile:flex-col mobile:px-[16px]">
+            <div
+                className="hidden mobile:block shrink-0 w-[280px] self-start pt-[56px] pb-[24px] mobile:w-full"
                 data-no-window-drag
               >
                 <EntitySidebar
@@ -839,7 +854,7 @@ function LibraryPlaylistContent() {
                     targetScrollTopRef.current = null;
                   }
                 }}
-                className="min-w-0 flex-1 h-full min-h-0 overflow-y-auto overflow-x-hidden px-[8px] pt-[56px] pb-[24px] overscroll-contain mobile:h-auto mobile:flex-none mobile:overflow-visible mobile:px-0 mobile:pt-0"
+                className="min-w-0 flex-1 h-full min-h-0 overflow-y-auto overflow-x-hidden px-[28px] pt-[8px] pb-[24px] overscroll-contain mobile:h-auto mobile:flex-none mobile:overflow-visible mobile:px-0 mobile:pt-[56px]"
                 style={{ willChange: "scroll-position" }}
               >
               {currentTracks.length === 0 ? (
@@ -980,6 +995,7 @@ function LibraryPlaylistContent() {
               )}
               </div>
               </div>
+            </div>
             </div>
         )}
 
