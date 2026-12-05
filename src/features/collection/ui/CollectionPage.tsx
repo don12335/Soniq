@@ -365,6 +365,9 @@ function CollectionContent() {
                   onPlay={handlePlayAll}
                   onShuffle={handleShufflePlay}
                   onAddToQueue={handleAddToQueue}
+                  searchQuery={search.query}
+                  onSearchQuery={search.setQuery}
+                  searchPlaceholder={t(isAlbum ? "track_search.placeholder_album" : "track_search.placeholder_playlist")}
                 />
               )}
               <div className="flex min-h-0 flex-1 flex-row mobile:flex-col mobile:px-[16px]">

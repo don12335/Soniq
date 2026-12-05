@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { PlayFill } from "@mingcute/react";
+import { PlayFill, Search2Line } from "@mingcute/react";
 import { LuShuffle } from "react-icons/lu";
 import CoverImage from "@/features/covers/ui/CoverImage";
 import Button from "@/shared/ui/Button";
@@ -14,7 +14,9 @@ export function MediaBanner({
   onPlay,
   onShuffle,
   onAddToQueue,
-  search,
+  searchQuery,
+  onSearchQuery,
+  searchPlaceholder,
   extra,
 }: {
   coverUrl?: string;
@@ -26,7 +28,9 @@ export function MediaBanner({
   onPlay: () => void;
   onShuffle: () => void;
   onAddToQueue: () => void;
-  search?: ReactNode;
+  searchQuery?: string;
+  onSearchQuery?: (query: string) => void;
+  searchPlaceholder?: string;
   extra?: ReactNode;
 }) {
   return (
@@ -47,7 +51,7 @@ export function MediaBanner({
           <Button
             variant="primary"
             onClick={onPlay}
-            className="!h-[32px] !rounded-full !bg-[#d7f5c8] !px-[14px] !text-[13px] !font-[600] !text-black"
+            className="!h-[32px] !rounded-full !px-[14px] !text-[13px] !font-[600]"
           >
             <PlayFill size={14} />
             <span>{playLabel}</span>
@@ -60,8 +64,19 @@ export function MediaBanner({
           >
             <LuShuffle size={16} />
           </button>
-          <div className="ml-auto flex items-center gap-[8px]">
-            {search}
+          <div className="ml-auto flex min-w-[220px] items-center gap-[8px]">
+            {onSearchQuery && (
+              <label className="flex h-[32px] min-w-0 flex-1 items-center gap-[6px] rounded-full border border-border-primary/60 px-[10px] text-text-tertiary">
+                <Search2Line size={14} />
+                <input
+                  value={searchQuery ?? ""}
+                  onChange={(event) => onSearchQuery(event.target.value)}
+                  placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
+                  className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[13px] text-text-primary outline-none placeholder:text-text-tertiary"
+                />
+              </label>
+            )}
             <button
               type="button"
               onClick={onAddToQueue}
