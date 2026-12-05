@@ -534,7 +534,18 @@ function LibraryPlaylistContent() {
                   coverUrl={viewData.coverUrl}
                   title={viewData.title}
                   subtitle={viewData.bio}
-                  meta={`${currentTracks.length} ${t("library.tracks")}`}
+                  meta={`${currentTracks.length} ${t("library.tracks")}${(() => {
+                    const totalMs = currentTracks.reduce((sum, track) => sum + (track.durationMs || 0), 0);
+                    if (totalMs <= 0) return "";
+                    const totalSec = Math.round(totalMs / 1000);
+                    const hours = Math.floor(totalSec / 3600);
+                    const minutes = Math.floor((totalSec % 3600) / 60);
+                    const seconds = totalSec % 60;
+                    const clock = hours > 0
+                      ? `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+                      : `${minutes}:${String(seconds).padStart(2, "0")}`;
+                    return ` · ${clock}`;
+                  })()}`}
                   playLabel={t("common.play_all")}
                   queueLabel={t("common.add_to_queue")}
                   onPlay={handlePlayAll}

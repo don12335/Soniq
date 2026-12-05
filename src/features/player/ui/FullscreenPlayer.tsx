@@ -199,19 +199,14 @@ export function FullscreenPlayer({
         </div>
       </div>
 
-      <div
-        data-no-window-drag
-        className={`pointer-events-none absolute z-[80] flex items-center ${
-          showProviderIsland ? "top-[10px] right-[12px] left-[56px] gap-[12px]" : "top-[12px] right-[12px]"
-        }`}
-      >
-        {showProviderIsland && (
-          <div className="flex h-[36px] min-w-0 flex-1 items-center justify-center rounded-full bg-black/50 px-[18px] backdrop-blur-xl">
-            <LyricsProviderIsland plain />
-          </div>
-        )}
-        {isElectron() && <WindowControls placement="inline" isFullscreen />}
+      <div data-no-window-drag className="pointer-events-none absolute top-[8px] left-1/2 z-[80] -translate-x-1/2">
+        {showProviderIsland && <LyricsProviderIsland />}
       </div>
+      {isElectron() && (
+        <div data-no-window-drag className="pointer-events-none absolute top-[8px] right-[12px] z-[80]">
+          <WindowControls placement="inline" isFullscreen />
+        </div>
+      )}
 
       <button
         type="button"
