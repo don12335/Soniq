@@ -109,20 +109,17 @@ export async function postInnertube(
     }
   };
 
-  const accessToken = await getYoutubeAccessToken();
+  // The device-code token is only valid on the TV client. Sending it with the
+  // Music web client makes search and similar-track requests fail.
+  const accessToken = options.requireAuth ? await getYoutubeAccessToken() : null;
   if (options.requireAuth && !accessToken) {
     throw new InnertubeError("YouTube Music is not signed in.", 401);
   }
   let response = await send(accessToken);
 
-  if (accessToken && response.status === 401) {
+  if (options.requireAuth && accessToken && response.status === 401) {
     invalidateYoutubeAccessToken();
-    if (options.requireAuth) {
-      throw new InnertubeError("YouTube Music rejected the sign-in.", 401);
-    }
-    // A rejected token must not take the catalog down with it: repeat as a guest,
-    // which is how a signed-out install works.
-    response = await send(null);
+    throw new InnertubeError("YouTube Music rejected the sign-in.", 401);
   }
 
   if (!response.ok) {
