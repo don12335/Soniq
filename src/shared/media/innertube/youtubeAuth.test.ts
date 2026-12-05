@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  cancelYoutubeSignIn,
   isSignedInToYoutube,
+  resumePendingYoutubeSignIn,
   signInToYoutube,
   signOutOfYoutube,
   YoutubeSignInError,
@@ -17,10 +19,12 @@ function json(body: unknown, status = 200): Response {
 
 describe("signInToYoutube", () => {
   afterEach(async () => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
+    cancelYoutubeSignIn();
     await signOutOfYoutube();
     localStorage.removeItem("soniq_youtube_oauth_v1");
+    localStorage.removeItem("soniq_youtube_oauth_pending_v1");
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it("shows the device code and keeps the token once the account approves it", async () => {
@@ -109,5 +113,30 @@ describe("signInToYoutube", () => {
     const error = await failure;
     expect(error).toBeInstanceOf(YoutubeSignInError);
     expect(error.failure).toBe("expired");
+  });
+
+  it("finishes a sign-in that was still waiting when the window closed", async () => {
+    vi.useFakeTimers();
+    localStorage.setItem(
+      "soniq_youtube_oauth_pending_v1",
+      JSON.stringify({
+        deviceCode: "dev",
+        userCode: "ABCD-EFGH",
+        verificationUrl: "https://www.google.com/device",
+        expiresAt: Date.now() + 60_000,
+        intervalMs: 5_000,
+      }),
+    );
+    const fetchMock = vi.fn(async (input: RequestInfo) => {
+      expect(String(input)).toBe("https://www.youtube.com/o/oauth2/token");
+      return json({ access_token: "access", refresh_token: "refresh", expires_in: 3600 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    resumePendingYoutubeSignIn();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(isSignedInToYoutube()).toBe(true);
+    expect(localStorage.getItem("soniq_youtube_oauth_pending_v1")).toBeNull();
   });
 });

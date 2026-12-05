@@ -1103,6 +1103,7 @@
     "sign_in": "Sign in",
     "sign_out": "Sign out",
     "signing_in": "Waiting for approval…",
+    "can_close": "You can close this window. Soniq signs in once you finish in the browser.",
     "cancel": "Cancel",
     "code_instructions": "Open {url} and enter this code:",
     "copy_code": "Copy code",

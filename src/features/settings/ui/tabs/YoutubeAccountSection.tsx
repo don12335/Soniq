@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Button from "@/shared/ui/Button";
 import { useTranslation } from "@/languages";
 import {
+  cancelYoutubeSignIn,
+  getYoutubeSignInState,
   isSignedInToYoutube,
   signInToYoutube,
   signOutOfYoutube,
   subscribeToYoutubeAuth,
-  YoutubeSignInError,
-  type DeviceCodePrompt,
+  subscribeToYoutubeSignIn,
 } from "@/shared/media/innertube/youtubeAuth";
 
 export default function YoutubeAccountSection() {
@@ -17,46 +18,17 @@ export default function YoutubeAccountSection() {
     isSignedInToYoutube,
     isSignedInToYoutube,
   );
+  // The poll lives outside this panel, so closing it to approve in the browser
+  // does not cancel the sign-in. Reopening shows the same code, then signed-in.
+  const signIn = useSyncExternalStore(
+    subscribeToYoutubeSignIn,
+    getYoutubeSignInState,
+    getYoutubeSignInState,
+  );
 
-  const [prompt, setPrompt] = useState<DeviceCodePrompt | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [copied, setCopied] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => () => abortRef.current?.abort(), []);
-
-  const cancel = useCallback(() => {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    setPrompt(null);
-    setBusy(false);
-  }, []);
-
-  const start = useCallback(async () => {
-    const controller = new AbortController();
-    abortRef.current = controller;
-    setBusy(true);
-    setMessage("");
-    setCopied(false);
-    try {
-      await signInToYoutube({ onPrompt: setPrompt, signal: controller.signal });
-      setPrompt(null);
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      setMessage(
-        error instanceof YoutubeSignInError
-          ? t(`youtube.errors.${error.failure}`)
-          : error instanceof Error
-            ? error.message
-            : String(error),
-      );
-      setPrompt(null);
-    } finally {
-      if (abortRef.current === controller) abortRef.current = null;
-      setBusy(false);
-    }
-  }, [t]);
+  const prompt = signIn.prompt;
 
   return (
     <section className="rounded-2xl border border-border-primary/60 bg-bg-panel p-[16px] text-text-primary dark:border-transparent dark:bg-white/[0.035]">
@@ -86,6 +58,7 @@ export default function YoutubeAccountSection() {
             {prompt.userCode}
           </code>
           <p className="m-0 text-text-secondary">{t("youtube.signing_in")}</p>
+          <p className="m-0 text-text-secondary">{t("youtube.can_close")}</p>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
@@ -101,22 +74,29 @@ export default function YoutubeAccountSection() {
             >
               {t("youtube.open_page")}
             </Button>
-            <Button variant="secondary" onClick={cancel}>
+            <Button variant="secondary" onClick={cancelYoutubeSignIn}>
               {t("youtube.cancel")}
             </Button>
           </div>
         </div>
       ) : (
         <div className="mt-3">
-          <Button variant="primary" disabled={busy} onClick={() => void start()}>
-            {busy ? t("youtube.signing_in") : t("youtube.sign_in")}
+          <Button
+            variant="primary"
+            disabled={signIn.running}
+            onClick={() => {
+              setCopied(false);
+              void signInToYoutube({ onPrompt: () => undefined }).catch(() => undefined);
+            }}
+          >
+            {signIn.running ? t("youtube.signing_in") : t("youtube.sign_in")}
           </Button>
         </div>
       )}
 
-      {message && (
+      {signIn.failure && !signedIn && (
         <p role="alert" className="mt-2 text-[13px] text-red-500">
-          {t("youtube.sign_in_failed")}: {message}
+          {t("youtube.sign_in_failed")}: {t(`youtube.errors.${signIn.failure}`)}
         </p>
       )}
     </section>

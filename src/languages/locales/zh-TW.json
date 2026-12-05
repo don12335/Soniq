@@ -1103,6 +1103,7 @@
     "sign_in": "登入",
     "sign_out": "登出",
     "signing_in": "等待授權…",
+    "can_close": "可以先關掉這個視窗。瀏覽器核准之後，這裡會自己變成已登入。",
     "cancel": "取消",
     "code_instructions": "開啟 {url} 並輸入這組代碼：",
     "copy_code": "複製代碼",
