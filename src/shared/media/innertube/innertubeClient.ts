@@ -1,7 +1,7 @@
 import { getClientVisitorData } from "@/shared/api/visitorSession";
 import { getYoutubeAccessToken, invalidateYoutubeAccessToken } from "./youtubeAuth";
 
-export type InnertubeEndpoint = "search" | "browse" | "next" | "player";
+export type InnertubeEndpoint = "search" | "browse" | "next" | "player" | (string & {});
 
 export interface InnertubeProfile {
   clientName: string;
@@ -35,6 +35,8 @@ export class InnertubeError extends Error {
 export interface InnertubeRequestOptions {
   profile?: InnertubeProfile;
   signal?: AbortSignal;
+  /** A library write. Never repeat it signed out: that would report success and change nothing. */
+  requireAuth?: boolean;
 }
 
 function buildClientContext(profile: InnertubeProfile, visitorData: string): Record<string, unknown> {
@@ -108,12 +110,18 @@ export async function postInnertube(
   };
 
   const accessToken = await getYoutubeAccessToken();
+  if (options.requireAuth && !accessToken) {
+    throw new InnertubeError("YouTube Music is not signed in.", 401);
+  }
   let response = await send(accessToken);
 
-  // A rejected token must not take the catalog down with it: drop the cached one
-  // and repeat the request as a guest, which is how a signed-out install works.
-  if (accessToken && (response.status === 401 || response.status === 403)) {
+  if (accessToken && response.status === 401) {
     invalidateYoutubeAccessToken();
+    if (options.requireAuth) {
+      throw new InnertubeError("YouTube Music rejected the sign-in.", 401);
+    }
+    // A rejected token must not take the catalog down with it: repeat as a guest,
+    // which is how a signed-out install works.
     response = await send(null);
   }
 

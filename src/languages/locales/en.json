@@ -1110,6 +1110,9 @@
     "copied": "Code copied",
     "open_page": "Open page",
     "signed_in": "Signed in to YouTube Music",
+    "mirror_uploading": "Adding this device's listening history, likes and playlists to YouTube Music…",
+    "mirror_done": "Synced with YouTube Music. What you play here shows up there too.",
+    "mirror_error": "Some of it has not reached YouTube Music yet. It will try again next time you open Soniq.",
     "sign_in_failed": "Sign-in failed",
     "errors": {
       "expired": "The code expired. Try again.",

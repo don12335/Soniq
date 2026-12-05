@@ -45,6 +45,33 @@ export function subscribeToHistory(onChange: () => void): () => void {
   return () => window.removeEventListener(HISTORY_CHANGED_EVENT, onChange);
 }
 
+/**
+ * Plays that happened in YouTube Music rather than on this device. A track
+ * already heard here keeps its own entry.
+ */
+export function importExternalPlays(
+  entries: { track: Track; listenedAt: string; playedDurationMs: number }[],
+): number {
+  const seen = new Set(read().map((item) => item.track?.id).filter(Boolean));
+  const fresh = entries.filter((entry) => entry.track.id && !seen.has(entry.track.id));
+  if (fresh.length === 0) return 0;
+  const imported: PlaybackHistoryItem[] = fresh.map((entry) => ({
+    id: `ytm-${entry.track.id}`,
+    playbackSessionId: `ytm-${entry.track.id}`,
+    listeningSessionId: `ytm-${entry.track.id}`,
+    track: entry.track,
+    playedDurationMs: entry.playedDurationMs,
+    completionRate: 1,
+    completed: true,
+    skipped: false,
+    loopCount: 0,
+    hasSeekBackward: false,
+    listenedAt: entry.listenedAt,
+  }));
+  write([...imported, ...read()]);
+  return imported.length;
+}
+
 export function recordPlayback(event: RecordPlaybackEventRequest): void {
   if (!event.trackSnapshot) return;
   if (!event.completed && event.playedDurationMs < MIN_PLAYED_MS) return;
