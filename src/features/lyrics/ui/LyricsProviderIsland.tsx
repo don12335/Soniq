@@ -129,7 +129,7 @@ export function LyricsProviderIsland({ plain = false }: { plain?: boolean } = {}
       <div
         className={
           plain
-            ? "inline-flex items-center h-[32px] text-white"
+            ? "inline-flex items-center h-[26px] text-white"
             : "inline-flex items-center h-[32px] box-border rounded-full bg-black/55 backdrop-blur-xl pl-[16px] pr-[8px] text-white"
         }
       >

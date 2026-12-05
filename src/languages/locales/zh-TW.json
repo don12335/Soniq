@@ -747,6 +747,8 @@
       "save_email": "儲存 Email",
       "email_saved": "Email 已儲存，尚未驗證。",
       "guest": "訪客模式。登入後可跨裝置同步資料。",
+    "signed_out_title": "未登入",
+    "signed_in": "已登入",
       "create": "建立數字帳號",
       "login_placeholder": "輸入 24 位數字帳號",
       "login": "登入"
@@ -1101,6 +1103,8 @@
   },
   "youtube": {
     "title": "YouTube Music 帳號",
+    "signed_out_title": "未登入",
+    "signed_out_description": "登入後可播放需要帳號的歌曲，並把聆聽紀錄和喜歡同步過去。",
     "description": "登入後可使用你自己的推薦、媒體庫與聆聽紀錄，也能播放需要帳號的歌曲。",
     "sign_in": "登入",
     "sign_out": "登出",

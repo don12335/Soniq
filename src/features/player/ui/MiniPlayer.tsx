@@ -37,7 +37,7 @@ import { usePlayerStore } from "../store/playerStore";
 import { toVolumeGain, toVolumeLevel } from "../engine/volume";
 import { VolumePicker } from "./VolumePicker";
 import { SpeedPitchPicker } from "./SpeedPitchPicker";
-import { TimelineSlider, formatPlaybackTime } from "./TimelineSlider";
+import { TimelineSlider } from "./TimelineSlider";
 import { useTheme } from "next-themes";
 import { useCoverReady, CoverImage } from "@/features/covers";
 import { useCustomizationStore, getBlockStyle } from "@/features/settings";
@@ -442,7 +442,7 @@ function MiniPlayer({
       <button
         type="button"
         aria-label={isPlaying ? "Pause" : "Play"}
-        className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-btn-primary-bg text-btn-primary-text transition-all duration-150 ease-out hover:scale-105 active:scale-[0.96] border-none cursor-pointer"
+        className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-btn-primary-bg text-btn-primary-text transition-all duration-150 ease-out hover:scale-105 active:scale-[0.96] border-none cursor-pointer"
         onClick={() => {
           void playerEngine.togglePlayPause();
         }}
@@ -633,7 +633,7 @@ function MiniPlayer({
   return (
     <div
       ref={miniPlayerRootRef}
-      className={`relative w-full select-none ${embedded ? "h-[88px]" : "h-[64px]"}`}
+      className={`relative w-full select-none ${embedded ? "h-[66px]" : "h-[64px]"}`}
     >
       <AnimatePresence>
         {volumeOpen && (
@@ -685,7 +685,7 @@ function MiniPlayer({
 
       <div
         className={`relative w-full overflow-hidden cursor-pointer ${
-          embedded ? "h-[88px]" : "h-[64px]"
+          embedded ? "h-[66px]" : "h-[64px]"
         } ${
           usesRoundedStyle
             ? `rounded-full border-[0.5px] border-border-tertiary ${
@@ -782,20 +782,20 @@ function MiniPlayer({
         <div
           className={`relative grid h-full pointer-events-none ${
             embedded
-              ? "grid-cols-[minmax(0,280px)_minmax(280px,1fr)_auto] grid-rows-[48px_28px] content-center items-center px-[18px]"
+              ? "grid-cols-[280px_minmax(0,1fr)_280px]"
               : "grid-cols-[286px_minmax(0,1fr)]"
           } ${!usesRoundedStyle && !embedded ? "pb-[4px]" : ""}`}
         >
-          <div className={`flex min-w-0 items-center gap-[12px] pointer-events-none cursor-default ${
-            embedded ? "col-start-1 row-start-1 row-span-2 self-center" : "h-full px-[18px] pt-[1px]"
+          <div className={`flex min-w-0 items-center pointer-events-none cursor-default ${
+            embedded ? "h-full gap-[12px] pl-[8px] pr-[12px]" : "h-full gap-[12px] px-[18px] pt-[1px]"
           }`}>
             <div
               role="button"
               tabIndex={0}
               aria-label="Open player"
-              className={`relative h-[38px] w-[38px] shrink-0 overflow-hidden rounded-[8px] bg-bg-elevated cursor-pointer pointer-events-auto prevent-seek ${
-                coverUrl && !isCoverLoaded ? "animate-pulse" : ""
-              }`}
+              className={`relative shrink-0 overflow-hidden rounded-[8px] bg-bg-elevated cursor-pointer pointer-events-auto prevent-seek ${
+                embedded ? "h-[50px] w-[50px]" : "h-[38px] w-[38px]"
+              } ${coverUrl && !isCoverLoaded ? "animate-pulse" : ""}`}
               onClick={onFullscreenOpen}
               onPointerDown={(e) => e.stopPropagation()}
             >
@@ -810,7 +810,7 @@ function MiniPlayer({
                 onLoad={(e) => {
                   extractAccentColor(e.currentTarget as HTMLImageElement);
                 }}
-                className="h-[38px] w-[38px] object-cover rounded-[8px]"
+                className="h-full w-full object-cover rounded-[8px]"
               />
             </div>
             <div className="flex min-w-0 flex-col pointer-events-none">
@@ -870,38 +870,30 @@ function MiniPlayer({
           </div>
 
           {embedded && (
-            <>
-              <div className="col-start-2 row-start-1 flex items-center justify-center pointer-events-auto prevent-seek">
-                {transportRow}
-              </div>
-              <div className="col-start-2 row-start-2 flex min-w-0 items-center gap-[10px] px-[28px] pointer-events-auto prevent-seek">
-                <span className="w-[36px] shrink-0 text-right text-[11px] leading-none tabular-nums text-text-tertiary">
-                  {formatPlaybackTime(player.positionMs)}
-                </span>
-                <TimelineSlider
-                  positionMs={player.positionMs}
-                  durationMs={durationMs}
-                  onSeek={(pos) => playerEngine.seek(pos)}
-                  size="xs"
-                  fillColor={accentColorSolid || undefined}
-                  fillClassName={!accentColorSolid ? (isLight ? "bg-text-primary" : "bg-white") : undefined}
-                  trackBg={isLight ? "rgba(0, 0, 0, 0.08)" : "rgba(255, 255, 255, 0.16)"}
-                  className="!h-[14px] min-w-0 flex-1"
-                />
-                <span className="w-[36px] shrink-0 text-[11px] leading-none tabular-nums text-text-tertiary">
-                  {formatPlaybackTime(durationMs)}
-                </span>
-              </div>
-            </>
+            <div className="col-start-2 flex h-full min-w-0 flex-col items-center justify-center gap-[2px] px-[16px] pointer-events-auto prevent-seek">
+              {transportRow}
+              <TimelineSlider
+                positionMs={player.positionMs}
+                durationMs={durationMs}
+                onSeek={(pos) => playerEngine.seek(pos)}
+                size="xs"
+                showTime
+                className="!h-[14px] w-full max-w-[460px]"
+                fillColor={accentColorSolid || undefined}
+                fillClassName={!accentColorSolid ? (isLight ? "bg-text-primary" : "bg-white") : undefined}
+                trackBg={isLight ? "rgba(0, 0, 0, 0.1)" : "rgba(255, 255, 255, 0.18)"}
+                trackActiveBg={isLight ? "rgba(0, 0, 0, 0.18)" : "rgba(255, 255, 255, 0.34)"}
+              />
+            </div>
           )}
 
           <div
             className={`flex items-center pointer-events-none ${
-              embedded ? "col-start-3 row-start-1 self-center gap-[8px] pl-[12px]" : "h-full pl-[10px] pr-[18px]"
+              embedded ? "col-start-3 h-full justify-end gap-[4px] pl-[10px] pr-[12px]" : "h-full pl-[10px] pr-[18px]"
             }`}
           >
             <div
-              className="ml-auto flex items-center gap-[2px] rounded-lg bg-[#ebebed] dark:bg-[#141414] p-[3px] pointer-events-auto prevent-seek cursor-default"
+              className={`${embedded ? "flex items-center gap-[4px]" : "ml-auto flex items-center gap-[2px] rounded-lg bg-[#ebebed] dark:bg-[#141414] p-[3px]"} pointer-events-auto prevent-seek cursor-default`}
               onPointerDown={(e) => e.stopPropagation()}
             >
               <button

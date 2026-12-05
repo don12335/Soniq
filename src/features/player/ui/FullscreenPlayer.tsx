@@ -15,6 +15,7 @@ import KawarpWrapper from "./KawarpWrapper";
 import { useTranslation } from "@/languages";
 import WindowControls from "@/features/navigation/ui/WindowControls";
 import { isElectron } from "@/shared/platform";
+import { Notch } from "@/shared/ui/Notch";
 
 export interface FullscreenPlayerProps {
   effectsReady?: boolean;
@@ -199,8 +200,12 @@ export function FullscreenPlayer({
         </div>
       </div>
 
-      <div data-no-window-drag className="pointer-events-none absolute top-[8px] left-1/2 z-[80] -translate-x-1/2">
-        {showProviderIsland && <LyricsProviderIsland />}
+      <div data-no-window-drag className="pointer-events-none absolute top-[6px] left-1/2 z-[80] -translate-x-1/2">
+        {showProviderIsland && (
+          <Notch align="center" tone="glass" blur className="pointer-events-auto">
+            <LyricsProviderIsland plain />
+          </Notch>
+        )}
       </div>
       {isElectron() && (
         <div data-no-window-drag className="pointer-events-none absolute top-[8px] right-[12px] z-[80]">
