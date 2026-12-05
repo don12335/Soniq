@@ -546,21 +546,17 @@ function LibraryPlaylistContent() {
                   searchFocusToken={search.focusToken}
                   searchMatchCount={search.matches?.length ?? null}
                   searchTotalCount={currentTracks.length}
-                  extra={
-                    !isLikesMode && decodedId ? (
-                      <button
-                        type="button"
-                        onClick={() => togglePinnedPlaylist(decodedId)}
-                        className={`inline-flex h-[32px] items-center gap-[6px] rounded-full border px-[12px] text-[13px] cursor-pointer ${
-                          playlistPinned
-                            ? "border-text-primary text-text-primary"
-                            : "border-border-primary/60 text-text-secondary"
-                        }`}
-                      >
-                        <PinLine size={14} />
-                        {playlistPinned ? t("common.unpin_playlist") : t("common.pin_playlist")}
-                      </button>
-                    ) : undefined
+                  menuItems={
+                    !isLikesMode && decodedId
+                      ? [
+                          {
+                            id: "pin",
+                            icon: <PinLine size={15} />,
+                            label: playlistPinned ? t("common.unpin_playlist") : t("common.pin_playlist"),
+                            onClick: () => togglePinnedPlaylist(decodedId),
+                          },
+                        ]
+                      : undefined
                   }
                 />
               )}
