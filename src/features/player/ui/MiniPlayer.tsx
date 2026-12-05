@@ -442,7 +442,7 @@ function MiniPlayer({
       <button
         type="button"
         aria-label={isPlaying ? "Pause" : "Play"}
-        className="inline-flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-btn-primary-bg text-btn-primary-text transition-all duration-150 ease-out hover:scale-105 active:scale-[0.96] border-none cursor-pointer"
+        className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full bg-btn-primary-bg text-btn-primary-text transition-all duration-150 ease-out hover:scale-105 active:scale-[0.96] border-none cursor-pointer"
         onClick={() => {
           void playerEngine.togglePlayPause();
         }}
@@ -633,7 +633,7 @@ function MiniPlayer({
   return (
     <div
       ref={miniPlayerRootRef}
-      className="relative h-[64px] w-full select-none"
+      className={`relative w-full select-none ${embedded ? "h-[88px]" : "h-[64px]"}`}
     >
       <AnimatePresence>
         {volumeOpen && (
@@ -685,7 +685,7 @@ function MiniPlayer({
 
       <div
         className={`relative w-full overflow-hidden cursor-pointer ${
-          embedded ? "h-[72px]" : "h-[64px]"
+          embedded ? "h-[88px]" : "h-[64px]"
         } ${
           usesRoundedStyle
             ? `rounded-full border-[0.5px] border-border-tertiary ${
@@ -782,12 +782,12 @@ function MiniPlayer({
         <div
           className={`relative grid h-full pointer-events-none ${
             embedded
-              ? "grid-cols-[minmax(0,280px)_minmax(240px,1fr)_auto] grid-rows-[40px_22px] content-center items-center px-[16px]"
+              ? "grid-cols-[minmax(0,280px)_minmax(280px,1fr)_auto] grid-rows-[48px_28px] content-center items-center px-[18px]"
               : "grid-cols-[286px_minmax(0,1fr)]"
           } ${!usesRoundedStyle && !embedded ? "pb-[4px]" : ""}`}
         >
           <div className={`flex min-w-0 items-center gap-[12px] pointer-events-none cursor-default ${
-            embedded ? "col-start-1 row-start-1 self-center" : "h-full px-[18px] pt-[1px]"
+            embedded ? "col-start-1 row-start-1 row-span-2 self-center" : "h-full px-[18px] pt-[1px]"
           }`}>
             <div
               role="button"
@@ -874,7 +874,7 @@ function MiniPlayer({
               <div className="col-start-2 row-start-1 flex items-center justify-center pointer-events-auto prevent-seek">
                 {transportRow}
               </div>
-              <div className="col-start-2 row-start-2 flex min-w-0 items-center gap-[8px] px-[8px] pointer-events-auto prevent-seek">
+              <div className="col-start-2 row-start-2 flex min-w-0 items-center gap-[10px] px-[28px] pointer-events-auto prevent-seek">
                 <span className="w-[36px] shrink-0 text-right text-[11px] leading-none tabular-nums text-text-tertiary">
                   {formatPlaybackTime(player.positionMs)}
                 </span>
@@ -942,6 +942,7 @@ function MiniPlayer({
                   />
                 </motion.div>
               </button>
+              {!embedded && (
               <button
                 ref={volumeToggleRef}
                 type="button"
@@ -958,7 +959,7 @@ function MiniPlayer({
                   setSpeedOpen(false);
                   onQueueOpenChange?.(false);
                   handleToggleMute();
-                  if (!embedded) setVolumeOpen(true);
+                  setVolumeOpen(true);
                 }}
                 style={{ cursor: "pointer" }}
               >
@@ -970,6 +971,7 @@ function MiniPlayer({
                   <VolumeLoud size={18} weight="Outline" />
                 )}
               </button>
+              )}
               <button
                 type="button"
                 aria-label={t("player.open_player")}
@@ -985,7 +987,7 @@ function MiniPlayer({
                 <MaximizeSquare3 size={18} weight="Outline" />
               </button>
               <span
-                className="mx-[3px] h-[16px] w-px bg-border-toolbox-divider"
+                className={`mx-[3px] h-[16px] w-px bg-border-toolbox-divider ${embedded ? "hidden" : ""}`}
                 aria-hidden="true"
               />
               <button
@@ -1007,10 +1009,30 @@ function MiniPlayer({
             </div>
             {embedded && (
               <div
-                className="flex h-[36px] w-[96px] items-center pointer-events-auto prevent-seek"
+                className="flex h-[36px] items-center gap-[6px] pointer-events-auto prevent-seek"
                 onPointerDown={(e) => e.stopPropagation()}
               >
-                <VolumePicker showIcon={false} size="sm" className="w-full" />
+                <button
+                  ref={volumeToggleRef}
+                  type="button"
+                  aria-label="Volume"
+                  className={`${iconButtonClass} text-text-secondary`}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onWheel={handleVolumeWheel}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleToggleMute();
+                  }}
+                >
+                  {volumeLevel === 0 ? (
+                    <VolumeCross size={18} weight="Outline" />
+                  ) : volumeLevel < 0.33 ? (
+                    <VolumeSmall size={18} weight="Outline" />
+                  ) : (
+                    <VolumeLoud size={18} weight="Outline" />
+                  )}
+                </button>
+                <VolumePicker showIcon={false} size="sm" className="w-[88px]" />
               </div>
             )}
           </div>
