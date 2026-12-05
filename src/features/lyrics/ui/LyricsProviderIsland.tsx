@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, type ReactNode } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckFill,
@@ -21,7 +21,7 @@ function formatOffsetBadge(ms: number): string {
   return `${sign}${(ms / 1000).toFixed(2)}s`;
 }
 
-export function LyricsProviderIsland({ trailing }: { trailing?: ReactNode } = {}) {
+export function LyricsProviderIsland({ plain = false }: { plain?: boolean } = {}) {
   const { t } = useTranslation();
   const {
     availableProviders,
@@ -126,7 +126,13 @@ export function LyricsProviderIsland({ trailing }: { trailing?: ReactNode } = {}
       ref={containerRef}
       className="relative inline-flex items-center pointer-events-auto select-none"
     >
-      <div className="inline-flex items-center h-[32px] box-border rounded-full bg-black/55 backdrop-blur-xl pl-[16px] pr-[8px] text-white">
+      <div
+        className={
+          plain
+            ? "inline-flex items-center h-[32px] text-white"
+            : "inline-flex items-center h-[32px] box-border rounded-full bg-black/55 backdrop-blur-xl pl-[16px] pr-[8px] text-white"
+        }
+      >
         <button
           type="button"
           onClick={() => {
@@ -185,7 +191,6 @@ export function LyricsProviderIsland({ trailing }: { trailing?: ReactNode } = {}
             </button>
           </>
         )}
-        {trailing ? <div className="ml-[14px] flex items-center">{trailing}</div> : null}
       </div>
 
       <AnimatePresence>
