@@ -1,8 +1,8 @@
 import { selectEffectiveBackground, selectBlockConfig } from "@/features/settings/store/customizationStore";
-import { memo } from "react";
+import { memo, useSyncExternalStore } from "react";
 import AppImage from "@/features/covers/ui/AppImage";
 import { Link, useLocation } from "react-router-dom";
-import { Folder2Fill, HeartFill, TimeFill, User3Fill } from "@mingcute/react";
+import { HeartFill, TimeFill, User3Fill } from "@mingcute/react";
 import { sidebarNavItems } from "../data/navigation";
 // Soniq has a single black-and-white mark, so the old colour variants are gone
 import logo from "@/assets/soniq-mark.png";
@@ -10,6 +10,7 @@ import { useTranslation } from "@/languages";
 import { useTheme } from "next-themes";
 import { useModalStore } from "@/features/library";
 import { usePlaylistsList } from "@/features/library/hooks";
+import { getPinnedPlaylistIds, subscribePinnedPlaylists } from "@/features/library/store/pinnedPlaylists";
 import CoverImage from "@/features/covers/ui/CoverImage";
 import { useCustomizationStore, getBlockStyle } from "@/features/settings";
 import { Tooltip } from "@/shared/ui";
@@ -24,6 +25,11 @@ function Sidebar({ searchOpen, onSearchToggle }: SidebarProps) {
   const { pathname, search } = useLocation();
   const selectedPlaylist = new URLSearchParams(search).get("id");
   const { data: playlistData } = usePlaylistsList();
+  const pinnedIds = useSyncExternalStore(subscribePinnedPlaylists, getPinnedPlaylistIds, getPinnedPlaylistIds);
+  const pinnedPlaylists = pinnedIds.flatMap((id) => {
+    const playlist = playlistData?.playlists.find((item) => item.id === id);
+    return playlist ? [playlist] : [];
+  });
   const { t } = useTranslation();
   const settingsOpen = useModalStore((state) => state.settingsOpen);
   const toggleSettings = useModalStore((state) => state.toggleSettings);
@@ -213,18 +219,7 @@ function Sidebar({ searchOpen, onSearchToggle }: SidebarProps) {
               <TimeFill size={18} />
             </Link>
           </Tooltip>
-          <Tooltip content={t("library.title")} side="right" sideOffset={12}>
-            <Link
-              to="/library"
-              aria-current={pathname === "/library" ? "page" : undefined}
-              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[10px] bg-white/10 text-text-primary ${
-                pathname === "/library" ? "ring-2 ring-white" : ""
-              }`}
-            >
-              <Folder2Fill size={18} />
-            </Link>
-          </Tooltip>
-          {playlistData?.playlists.map((playlist) => (
+          {pinnedPlaylists.map((playlist) => (
             <Tooltip key={playlist.id} content={playlist.title} side="right" sideOffset={12}>
               <Link
                 to={`/library/playlist?id=${encodeURIComponent(playlist.id)}`}

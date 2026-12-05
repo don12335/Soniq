@@ -12,6 +12,9 @@ import type {
 import { useTranslation } from "@/languages";
 import { useModalStore } from "../store/modalStore";
 import { LuTrash2 } from "react-icons/lu";
+import { PinLine } from "@mingcute/react";
+import { getPinnedPlaylistIds, isPlaylistPinned, subscribePinnedPlaylists, togglePinnedPlaylist } from "../store/pinnedPlaylists";
+import { useSyncExternalStore } from "react";
 import {
   More2Fill,
   PlaylistFill,
@@ -61,6 +64,7 @@ function LoadingSkeletonList() {
 
 function useItemMenuItems(item: LibraryItemViewModel): DropdownMenuItem[] {
   const { t } = useTranslation();
+  const pinned = useSyncExternalStore(subscribePinnedPlaylists, getPinnedPlaylistIds, getPinnedPlaylistIds);
   return useMemo(() => {
     const entityType =
       item.kind === "artist"
@@ -68,25 +72,33 @@ function useItemMenuItems(item: LibraryItemViewModel): DropdownMenuItem[] {
         : item.kind === "album"
           ? "album"
           : "playlist";
-    return [
-      {
-        id: "remove-from-library",
-        label: t("common.remove_from_library"),
-        icon: <LuTrash2 size={15} />,
-        danger: true,
-        onClick: () => {
-          useModalStore.getState().openRemoveFromLibrary({
-            id: item.id,
-            title: item.title,
-            coverUrl: item.imageUrl,
-            type: entityType,
-            subtitle: item.subtitle,
-            isOwned: item.isOwned ?? (item.kind === "playlist" ? item.href.startsWith("/library/playlist") : false),
-          });
-        },
+    const items: DropdownMenuItem[] = [];
+    if (item.kind === "playlist" && item.href.startsWith("/library/playlist")) {
+      items.push({
+        id: "pin",
+        label: isPlaylistPinned(item.id) ? t("common.unpin_playlist") : t("common.pin_playlist"),
+        icon: <PinLine size={15} />,
+        onClick: () => togglePinnedPlaylist(item.id),
+      });
+    }
+    items.push({
+      id: "remove-from-library",
+      label: t("common.remove_from_library"),
+      icon: <LuTrash2 size={15} />,
+      danger: true,
+      onClick: () => {
+        useModalStore.getState().openRemoveFromLibrary({
+          id: item.id,
+          title: item.title,
+          coverUrl: item.imageUrl,
+          type: entityType,
+          subtitle: item.subtitle,
+          isOwned: item.isOwned ?? (item.kind === "playlist" ? item.href.startsWith("/library/playlist") : false),
+        });
       },
-    ];
-  }, [item.id, item.title, item.imageUrl, item.subtitle, item.kind, item.isOwned, item.href, t]);
+    });
+    return items;
+  }, [item.id, item.title, item.imageUrl, item.subtitle, item.kind, item.isOwned, item.href, pinned, t]);
 }
 
 function LibraryItemCard({ item }: { item: LibraryItemViewModel }) {
