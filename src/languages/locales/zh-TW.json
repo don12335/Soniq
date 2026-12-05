@@ -1113,7 +1113,7 @@
     "mirror_uploading": "正在確認 YouTube Music 帳號…",
     "mirror_progress": "正在把聆聽紀錄放進 YouTube Music（{done}/{total}）…",
     "mirror_done": "聆聽紀錄和喜歡的歌已和 YouTube Music 互通。這個登入方式還不能建立歌單。",
-    "mirror_error": "YouTube Music 沒有收下這次更新，下次開啟會再試。",
+    "mirror_error": "連不到 YouTube Music。已經放進去的會留著，剩下的下次開啟再補。",
     "sign_in_failed": "登入失敗",
     "errors": {
       "expired": "登入代碼已過期，請再試一次",

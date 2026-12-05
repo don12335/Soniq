@@ -656,7 +656,7 @@ if (!gotTheLock) {
         }
         const origin = details.url.includes("music.apple.com/")
           ? "https://music.apple.com"
-          : details.url.includes("://www.youtube.com/")
+          : details.url.includes("://www.youtube.com/") || details.url.includes("://s.youtube.com/")
             ? "https://www.youtube.com"
             : "https://music.youtube.com";
         requestHeaders["Origin"] = origin;

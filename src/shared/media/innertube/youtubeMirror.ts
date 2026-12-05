@@ -108,9 +108,8 @@ async function ping(url: string): Promise<void> {
     method: "GET",
     headers: token ? { authorization: `Bearer ${token}` } : {},
   });
-  if (!response.ok && response.status !== 204) {
-    throw new InnertubeError(`YouTube did not record the play (${response.status}).`, response.status);
-  }
+  if (response.ok || response.status === 204) return;
+  throw new InnertubeError(`YouTube did not record the play (${response.status}).`, response.status);
 }
 
 async function trackingFor(videoId: string): Promise<TrackingUrls | null> {
@@ -143,9 +142,11 @@ export async function reportListen(videoId: string, playedMs: number): Promise<v
   const cached = trackingCache.get(id);
   const tracking = await trackingFor(id);
   if (!tracking?.watchtime) throw new InnertubeError(`No playback report for ${id}.`, 404);
-  // The first ping opens the play. Later pings for the same song only extend it,
-  // so the ten-second mark and the end of the song stay one history entry.
-  if (!cached?.playback && tracking.playback) await ping(playbackUrl(tracking.playback));
+  // Opening the play is optional. The watchtime ping is what YouTube records,
+  // and a rejected opening ping must not throw the song away.
+  if (!cached?.playback && tracking.playback) {
+    await ping(playbackUrl(tracking.playback)).catch(() => undefined);
+  }
   await ping(watchtimeUrl(tracking.watchtime, playedMs / 1000));
 }
 
@@ -172,6 +173,10 @@ export function mirrorPlaylist(_localId: string, _title: string): Promise<string
 }
 
 export async function mirrorPlaylistTrack(_localPlaylistId: string, _videoId: string): Promise<void> {}
+
+function skippable(error: unknown): boolean {
+  return error instanceof InnertubeError && error.status !== 401 && error.status !== 0;
+}
 
 function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -231,28 +236,32 @@ async function uploadHistory(ledger: MirrorLedger): Promise<boolean> {
 
   const pending = [...best.entries()];
   publish({ phase: "uploading", done: 0, total: pending.length });
-  let failed = false;
   for (const [index, [videoId, item]] of pending.entries()) {
     try {
       await reportListen(videoId, Math.max(item.playedMs, 10_000));
       ledger.history.push(item.entryId);
       writeLedger(ledger);
     } catch (error) {
-      failed = true;
-      log("yellow", "youtube", `history ${videoId}: ${error instanceof Error ? error.message : String(error)}`);
-      // The first song failing means the report itself is rejected. Stop, instead
-      // of spending the next hour failing one song at a time.
-      if (index === 0) throw error;
+      // A song with no playable report is skipped. It must not turn a finished
+      // sync into "YouTube rejected everything", and it must not be retried forever.
+      if (skippable(error)) {
+        ledger.history.push(item.entryId);
+        writeLedger(ledger);
+        log("yellow", "youtube", `skipped ${videoId}: ${error instanceof Error ? error.message : String(error)}`);
+      } else if (index === 0) {
+        throw error;
+      } else {
+        log("yellow", "youtube", `history ${videoId}: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
     publish({ phase: "uploading", done: index + 1, total: pending.length });
     await pause(GAP_MS);
   }
-  return failed;
+  return false;
 }
 
 async function uploadLikes(ledger: MirrorLedger): Promise<boolean> {
   const done = new Set(ledger.likes);
-  let failed = false;
   for (const like of guestLibrary.listLikedTracks().items) {
     const videoId = toVideoId(like.track.id);
     if (!videoId || done.has(videoId)) continue;
@@ -261,12 +270,17 @@ async function uploadLikes(ledger: MirrorLedger): Promise<boolean> {
       ledger.likes.push(videoId);
       writeLedger(ledger);
     } catch (error) {
-      failed = true;
+      if (skippable(error)) {
+        ledger.likes.push(videoId);
+        writeLedger(ledger);
+      } else {
+        throw error;
+      }
       log("yellow", "youtube", `like ${videoId}: ${error instanceof Error ? error.message : String(error)}`);
     }
     await pause(GAP_MS);
   }
-  return failed;
+  return false;
 }
 
 async function pullAccount(ledger: MirrorLedger): Promise<void> {
@@ -298,10 +312,15 @@ async function runMirror(): Promise<void> {
   publish({ phase: "uploading", done: 0, total: 0 });
   const ledger = readLedger();
   try {
-    const failed = (await uploadHistory(ledger)) || (await uploadLikes(ledger));
-    await pullAccount(ledger);
-    publish({ phase: failed ? "error" : "done", done: mirrorState.done, total: mirrorState.total });
-    log("green", "youtube", failed ? "YouTube Music mirror finished with gaps" : "YouTube Music mirror finished");
+    await uploadHistory(ledger);
+    await uploadLikes(ledger);
+    try {
+      await pullAccount(ledger);
+    } catch (error) {
+      log("yellow", "youtube", `pull: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    publish({ phase: "done", done: mirrorState.done, total: mirrorState.total });
+    log("green", "youtube", "YouTube Music mirror finished");
   } catch (error) {
     publish({ phase: "error", done: mirrorState.done, total: mirrorState.total });
     log("yellow", "youtube", `mirror stopped: ${error instanceof Error ? error.message : String(error)}`);
