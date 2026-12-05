@@ -35,3 +35,13 @@ export const ANDROID_VR_PROFILE: InnertubeProfile = {
 };
 
 export const PLAYBACK_PROFILES: readonly InnertubeProfile[] = [VISIONOS_PROFILE, ANDROID_VR_PROFILE];
+
+// The device-code sign-in is a TV token. YouTube rejects it on the web and
+// Music clients with "invalid argument", and accepts it on this one.
+export const TV_PROFILE: InnertubeProfile = {
+  clientName: "TVHTML5",
+  clientVersion: "7.20260311.12.00",
+  clientIdHeader: "7",
+  origin: "https://www.youtube.com",
+  userAgent: "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
+};

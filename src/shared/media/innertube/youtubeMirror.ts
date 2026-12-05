@@ -1,20 +1,26 @@
+import type { Track } from "@/shared/contracts";
 import { listHistory, importExternalPlays } from "@/shared/api/localHistory";
 import * as guestLibrary from "@/shared/api/guestLibrary";
 import { log } from "@/shared/utils/logger";
 import { asRecord, findFirst, stringValue, walkRecords } from "@/shared/utils/json";
 import { getText } from "./innertubeJson";
-import { mapInnertubeBrowseTracks } from "./innertubeCollectionMapper";
 import { InnertubeError, postInnertube } from "./innertubeClient";
-import { VISIONOS_PROFILE, ANDROID_VR_PROFILE } from "./playbackProfiles";
+import { TV_PROFILE } from "./playbackProfiles";
 import { toVideoId } from "./innertubeAudio";
 import { isSignedInToYoutube, subscribeToYoutubeAuth } from "./youtubeAuth";
 
 const LEDGER_KEY = "soniq_ytm_mirror_v1";
 const GAP_MS = 250;
-const PLAYLIST_BATCH = 50;
 const TRACKING_TTL_MS = 10 * 60 * 1000;
+const VIDEO_ID = /^[a-zA-Z0-9_-]{11}$/;
 
 export type MirrorPhase = "idle" | "uploading" | "done" | "error";
+
+export interface YoutubeMirrorState {
+  phase: MirrorPhase;
+  done: number;
+  total: number;
+}
 
 interface MirrorLedger {
   history: string[];
@@ -31,9 +37,8 @@ interface TrackingUrls {
 
 const trackingCache = new Map<string, TrackingUrls>();
 const listeners = new Set<() => void>();
-let phase: MirrorPhase = "idle";
+let mirrorState: YoutubeMirrorState = { phase: "idle", done: 0, total: 0 };
 let running: Promise<void> | null = null;
-const playlistCreates = new Map<string, Promise<string | null>>();
 
 function readLedger(): MirrorLedger {
   const empty: MirrorLedger = { history: [], likes: [], playlists: {} };
@@ -58,9 +63,9 @@ function writeLedger(ledger: MirrorLedger): void {
   }
 }
 
-function publish(next: MirrorPhase): void {
-  if (next === phase) return;
-  phase = next;
+function publish(next: YoutubeMirrorState): void {
+  if (next.phase === mirrorState.phase && next.done === mirrorState.done && next.total === mirrorState.total) return;
+  mirrorState = next;
   listeners.forEach((listener) => listener());
 }
 
@@ -69,8 +74,8 @@ export function subscribeToYoutubeMirror(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function getYoutubeMirrorPhase(): MirrorPhase {
-  return phase;
+export function getYoutubeMirrorState(): YoutubeMirrorState {
+  return mirrorState;
 }
 
 export function watchtimeUrl(base: string, seconds: number): string {
@@ -111,7 +116,7 @@ async function ping(url: string): Promise<void> {
 async function trackingFor(videoId: string): Promise<TrackingUrls | null> {
   const cached = trackingCache.get(videoId);
   if (cached && Date.now() - cached.at < TRACKING_TTL_MS && cached.watchtime) return cached;
-  for (const profile of [VISIONOS_PROFILE, ANDROID_VR_PROFILE]) {
+  for (const profile of [TV_PROFILE]) {
     try {
       const response = await postInnertube(
         "player",
@@ -145,7 +150,7 @@ export async function reportListen(videoId: string, playedMs: number): Promise<v
 }
 
 async function mutate(endpoint: string, body: Record<string, unknown>): Promise<unknown> {
-  return postInnertube(endpoint, body, { requireAuth: true });
+  return postInnertube(endpoint, body, { profile: TV_PROFILE, requireAuth: true });
 }
 
 export async function likeOnYoutube(videoId: string): Promise<void> {
@@ -160,75 +165,86 @@ export async function unlikeOnYoutube(videoId: string): Promise<void> {
   await mutate("like/removelike", { target: { videoId: id } });
 }
 
-async function createRemotePlaylist(title: string): Promise<string | null> {
-  const response = await mutate("playlist/create", {
-    title,
-    privacyStatus: "PRIVATE",
-  });
-  const playlistId = stringValue(asRecord(response)?.playlistId);
-  return playlistId ?? null;
+// playlist/create answers this TV sign-in with "precondition failed". History
+// and likes go through; a playlist made here does not appear on the account.
+export function mirrorPlaylist(_localId: string, _title: string): Promise<string | null> {
+  return Promise.resolve(null);
 }
 
-async function addRemoteTracks(playlistId: string, videoIds: string[]): Promise<void> {
-  for (let index = 0; index < videoIds.length; index += PLAYLIST_BATCH) {
-    const batch = videoIds.slice(index, index + PLAYLIST_BATCH);
-    await mutate("browse/edit_playlist", {
-      playlistId,
-      actions: batch.map((addedVideoId) => ({ action: "ACTION_ADD_VIDEO", addedVideoId })),
-    });
-  }
-}
-
-export function mirrorPlaylist(localId: string, title: string): Promise<string | null> {
-  const ledger = readLedger();
-  const known = ledger.playlists[localId];
-  if (known) return Promise.resolve(known);
-  const existing = playlistCreates.get(localId);
-  if (existing) return existing;
-  const task = (async () => {
-    if (!isSignedInToYoutube()) return null;
-    const remoteId = await createRemotePlaylist(title);
-    if (!remoteId) return null;
-    const next = readLedger();
-    next.playlists[localId] = remoteId;
-    writeLedger(next);
-    return remoteId;
-  })().finally(() => playlistCreates.delete(localId));
-  playlistCreates.set(localId, task);
-  return task;
-}
-
-export async function mirrorPlaylistTrack(localPlaylistId: string, videoId: string): Promise<void> {
-  const id = toVideoId(videoId);
-  if (!id || !isSignedInToYoutube()) return;
-  const local = guestLibrary.getPlaylist(localPlaylistId);
-  const remoteId = await mirrorPlaylist(localPlaylistId, local?.playlist.title ?? "Soniq");
-  if (!remoteId) return;
-  await addRemoteTracks(remoteId, [id]);
-}
+export async function mirrorPlaylistTrack(_localPlaylistId: string, _videoId: string): Promise<void> {}
 
 function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export function videosIn(body: unknown): { id: string; title: string; artist: string }[] {
+  const found: { id: string; title: string; artist: string }[] = [];
+  const seen = new Set<string>();
+  walkRecords(body, (record) => {
+    const watch =
+      asRecord(asRecord(record.navigationEndpoint)?.watchEndpoint) ?? asRecord(record.watchEndpoint);
+    const id = stringValue(watch?.videoId) ?? stringValue(record.videoId);
+    const title = getText(record.title) ?? getText(record.headline);
+    if (!id || !VIDEO_ID.test(id) || !title || seen.has(id)) return false;
+    seen.add(id);
+    found.push({
+      id,
+      title,
+      artist: getText(record.shortBylineText) ?? getText(record.longBylineText) ?? "",
+    });
+    return false;
+  });
+  return found;
+}
+
+function asTrack(video: { id: string; title: string; artist: string }): Track {
+  return {
+    id: video.id,
+    title: video.title,
+    artists: [{ id: "", name: video.artist }],
+    durationMs: 0,
+  };
+}
+
+async function accountVideos(browseId: string): Promise<{ id: string; title: string; artist: string }[]> {
+  const body = await postInnertube("browse", { browseId }, { profile: TV_PROFILE, requireAuth: true });
+  return videosIn(body);
+}
+
 async function uploadHistory(ledger: MirrorLedger): Promise<boolean> {
+  const remote = new Set((await accountVideos("FEhistory")).map((video) => video.id));
   const done = new Set(ledger.history);
-  const pending = listHistory(undefined, 5000).items.filter((item) => item.id && !done.has(item.id)).reverse();
-  let failed = false;
-  for (const item of pending) {
+  const best = new Map<string, { entryId: string; playedMs: number }>();
+  for (const item of listHistory(undefined, 5000).items) {
     const videoId = toVideoId(item.track?.id ?? "");
-    if (!videoId) {
+    if (!item.id || done.has(item.id)) continue;
+    if (!videoId || remote.has(videoId)) {
       ledger.history.push(item.id);
       continue;
     }
+    const previous = best.get(videoId);
+    if (!previous || item.playedDurationMs > previous.playedMs) {
+      best.set(videoId, { entryId: item.id, playedMs: item.playedDurationMs });
+    }
+  }
+  writeLedger(ledger);
+
+  const pending = [...best.entries()];
+  publish({ phase: "uploading", done: 0, total: pending.length });
+  let failed = false;
+  for (const [index, [videoId, item]] of pending.entries()) {
     try {
-      await reportListen(videoId, Math.max(item.playedDurationMs, 10_000));
-      ledger.history.push(item.id);
+      await reportListen(videoId, Math.max(item.playedMs, 10_000));
+      ledger.history.push(item.entryId);
       writeLedger(ledger);
     } catch (error) {
       failed = true;
       log("yellow", "youtube", `history ${videoId}: ${error instanceof Error ? error.message : String(error)}`);
+      // The first song failing means the report itself is rejected. Stop, instead
+      // of spending the next hour failing one song at a time.
+      if (index === 0) throw error;
     }
+    publish({ phase: "uploading", done: index + 1, total: pending.length });
     await pause(GAP_MS);
   }
   return failed;
@@ -253,136 +269,41 @@ async function uploadLikes(ledger: MirrorLedger): Promise<boolean> {
   return failed;
 }
 
-async function uploadPlaylists(ledger: MirrorLedger): Promise<boolean> {
-  let failed = false;
-  for (const entry of guestLibrary.listPlaylists().items) {
-    try {
-      const remoteId = await mirrorPlaylist(entry.id, entry.title);
-      if (!remoteId) continue;
-      const tracks = (guestLibrary.getPlaylist(entry.id)?.items ?? [])
-        .map((item) => toVideoId(item.track.id))
-        .filter((id): id is string => Boolean(id));
-      const sentKey = `sent:${entry.id}`;
-      const sent = new Set((ledger.playlists[sentKey] ?? "").split(",").filter(Boolean));
-      const fresh = tracks.filter((id) => !sent.has(id));
-      if (fresh.length > 0) {
-        await addRemoteTracks(remoteId, fresh);
-        ledger.playlists[sentKey] = [...sent, ...fresh].join(",");
-        writeLedger(ledger);
-      }
-    } catch (error) {
-      failed = true;
-      log("yellow", "youtube", `playlist ${entry.title}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    await pause(GAP_MS);
-  }
-  return failed;
-}
-
-function remotePlaylistIds(ledger: MirrorLedger): Set<string> {
-  return new Set(
-    Object.entries(ledger.playlists)
-      .filter(([key]) => !key.startsWith("sent:"))
-      .map(([, value]) => value),
-  );
-}
-
-function playlistIdOf(browseId: string): string | null {
-  if (!browseId.startsWith("VL")) return null;
-  const id = browseId.slice(2);
-  if (!id.startsWith("PL")) return null;
-  return id;
-}
-
-function libraryPlaylists(body: unknown): { id: string; title: string }[] {
-  const found: { id: string; title: string }[] = [];
-  walkRecords(body, (record) => {
-    const item = asRecord(record.musicTwoRowItemRenderer);
-    const browseId = stringValue(
-      asRecord(asRecord(asRecord(item?.navigationEndpoint)?.browseEndpoint))?.browseId,
-    );
-    const title = getText(item?.title);
-    const id = browseId ? playlistIdOf(browseId) : null;
-    if (id && title) found.push({ id, title });
-    return false;
-  });
-  return found;
-}
-
 async function pullAccount(ledger: MirrorLedger): Promise<void> {
-  try {
-    const history = await postInnertube("browse", { browseId: "FEmusic_history" }, { requireAuth: true });
-    const tracks = mapInnertubeBrowseTracks(history);
-    // These already live on the account. Recording them again would replay the
-    // whole YouTube Music history back into itself.
-    for (const track of tracks) {
-      const entryId = `ytm-${track.id}`;
-      if (!ledger.history.includes(entryId)) ledger.history.push(entryId);
-    }
-    writeLedger(ledger);
-    const now = new Date().toISOString();
-    importExternalPlays(
-      tracks.map((track) => ({
-        track,
-        listenedAt: now,
-        playedDurationMs: track.durationMs || 180_000,
-      })),
-    );
-  } catch (error) {
-    log("yellow", "youtube", `pull history: ${error instanceof Error ? error.message : String(error)}`);
+  const now = new Date().toISOString();
+  const history = await accountVideos("FEhistory");
+  for (const video of history) {
+    const entryId = `ytm-${video.id}`;
+    if (!ledger.history.includes(entryId)) ledger.history.push(entryId);
   }
+  writeLedger(ledger);
+  importExternalPlays(
+    history.map((video) => ({
+      track: asTrack(video),
+      listenedAt: now,
+      playedDurationMs: 180_000,
+    })),
+  );
 
-  try {
-    const liked = await postInnertube("browse", { browseId: "VLLM" }, { requireAuth: true });
-    for (const track of mapInnertubeBrowseTracks(liked)) {
-      guestLibrary.likeTrack({ ...track, type: "track" });
-      if (!ledger.likes.includes(track.id)) ledger.likes.push(track.id);
-    }
-    writeLedger(ledger);
-  } catch (error) {
-    log("yellow", "youtube", `pull likes: ${error instanceof Error ? error.message : String(error)}`);
+  const liked = await accountVideos("VLLL");
+  for (const video of liked) {
+    guestLibrary.likeTrack({ ...asTrack(video), type: "track" });
+    if (!ledger.likes.includes(video.id)) ledger.likes.push(video.id);
   }
-
-  try {
-    const library = await postInnertube(
-      "browse",
-      { browseId: "FEmusic_liked_playlists" },
-      { requireAuth: true },
-    );
-    const known = remotePlaylistIds(ledger);
-    for (const playlist of libraryPlaylists(library)) {
-      if (known.has(playlist.id)) continue;
-      const body = await postInnertube("browse", { browseId: `VL${playlist.id}` }, { requireAuth: true });
-      const local = guestLibrary.createPlaylist({ title: playlist.title });
-      ledger.playlists[local.id] = playlist.id;
-      const sent: string[] = [];
-      for (const track of mapInnertubeBrowseTracks(body)) {
-        guestLibrary.addPlaylistTrack(local.id, { ...track, type: "track" });
-        sent.push(track.id);
-      }
-      ledger.playlists[`sent:${local.id}`] = sent.join(",");
-      known.add(playlist.id);
-      writeLedger(ledger);
-    }
-  } catch (error) {
-    log("yellow", "youtube", `pull playlists: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  writeLedger(ledger);
 }
 
 async function runMirror(): Promise<void> {
   if (!isSignedInToYoutube()) return;
-  publish("uploading");
+  publish({ phase: "uploading", done: 0, total: 0 });
   const ledger = readLedger();
-  let failed = false;
   try {
-    failed = (await uploadHistory(ledger)) || failed;
-    failed = (await uploadLikes(ledger)) || failed;
-    failed = (await uploadPlaylists(ledger)) || failed;
+    const failed = (await uploadHistory(ledger)) || (await uploadLikes(ledger));
     await pullAccount(ledger);
-    publish(failed ? "error" : "done");
+    publish({ phase: failed ? "error" : "done", done: mirrorState.done, total: mirrorState.total });
     log("green", "youtube", failed ? "YouTube Music mirror finished with gaps" : "YouTube Music mirror finished");
   } catch (error) {
-    publish("error");
+    publish({ phase: "error", done: mirrorState.done, total: mirrorState.total });
     log("yellow", "youtube", `mirror stopped: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
@@ -407,7 +328,7 @@ export function bootYoutubeMirror(): void {
     const next = credentials !== null;
     // A token refresh stores new credentials too. Only a real sign-in starts a mirror.
     if (next && !signedIn) void mirrorEverything();
-    if (!next) publish("idle");
+    if (!next) publish({ phase: "idle", done: 0, total: 0 });
     signedIn = next;
   });
   if (signedIn) void mirrorEverything();
