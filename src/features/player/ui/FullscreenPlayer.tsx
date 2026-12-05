@@ -13,6 +13,8 @@ import { DownLine } from "@mingcute/react";
 import { preloadCoverArt, useCoverSrc } from "@/features/covers";
 import KawarpWrapper from "./KawarpWrapper";
 import { useTranslation } from "@/languages";
+import WindowControls from "@/features/navigation/ui/WindowControls";
+import { isElectron } from "@/shared/platform";
 
 export interface FullscreenPlayerProps {
   effectsReady?: boolean;
@@ -102,12 +104,6 @@ export function FullscreenPlayer({
         </div>
 
         <div className="flex-1 h-full min-h-0 pl-2 pr-6 flex flex-col relative">
-          {showProviderIsland && (
-            <div className="absolute top-[12px] right-[118px] z-30 pointer-events-none flex justify-end">
-              <LyricsProviderIsland />
-            </div>
-          )}
-
           <div
             className="flex-1 min-h-0 relative w-full h-full"
             style={{
@@ -201,6 +197,16 @@ export function FullscreenPlayer({
             ) : null}
           </AnimatePresence>
         </div>
+      </div>
+
+      <div
+        data-no-window-drag
+        className={`pointer-events-none absolute z-[80] flex items-center gap-[8px] ${
+          showProviderIsland ? "top-[10px] left-1/2 -translate-x-1/2" : "top-[12px] right-[12px]"
+        }`}
+      >
+        {showProviderIsland && <LyricsProviderIsland />}
+        {isElectron() && <WindowControls placement="inline" isFullscreen />}
       </div>
 
       <button

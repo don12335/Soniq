@@ -9,6 +9,8 @@ export interface WindowControlsProps {
   variant?: "default" | "glass" | "island";
   style?: React.CSSProperties;
   isFullscreen?: boolean;
+  /** corner: pinned to the window. inline: sits in a parent row, used by the player title bar. */
+  placement?: "corner" | "inline";
 }
 
 export default function WindowControls({
@@ -16,6 +18,7 @@ export default function WindowControls({
   variant = "default",
   style,
   isFullscreen = false,
+  placement = "corner",
 }: WindowControlsProps) {
   const { t } = useTranslation();
   const [isWindowFullScreen, setIsWindowFullScreen] = useState(false);
@@ -67,7 +70,9 @@ export default function WindowControls({
   return (
     <div
       style={style}
-      className={`absolute top-[12px] right-[12px] z-[62] flex items-center justify-end pointer-events-none select-none ${className}`.trim()}
+      className={`${
+        placement === "inline" ? "relative" : "absolute top-[12px] right-[12px]"
+      } z-[62] flex items-center justify-end pointer-events-none select-none ${className}`.trim()}
     >
       <div
         data-no-window-drag
