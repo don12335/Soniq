@@ -11,7 +11,7 @@ import {
   subscribeToYoutubeSignIn,
 } from "@/shared/media/innertube/youtubeAuth";
 import {
-  getYoutubeMirrorPhase,
+  getYoutubeMirrorState,
   subscribeToYoutubeMirror,
 } from "@/shared/media/innertube/youtubeMirror";
 
@@ -35,8 +35,8 @@ export default function YoutubeAccountSection() {
   const prompt = signIn.prompt;
   const mirror = useSyncExternalStore(
     subscribeToYoutubeMirror,
-    getYoutubeMirrorPhase,
-    getYoutubeMirrorPhase,
+    getYoutubeMirrorState,
+    getYoutubeMirrorState,
   );
 
   return (
@@ -47,8 +47,16 @@ export default function YoutubeAccountSection() {
       {signedIn ? (
         <div className="mt-3 space-y-3 text-[13px]">
           <p className="m-0 text-text-secondary">{t("youtube.signed_in")}</p>
-          {mirror !== "idle" && (
-            <p className="m-0 text-text-secondary">{t(`youtube.mirror_${mirror}`)}</p>
+          {mirror.phase === "uploading" && mirror.total > 0 && (
+            <p className="m-0 text-text-secondary">
+              {t("youtube.mirror_progress", { done: mirror.done, total: mirror.total })}
+            </p>
+          )}
+          {mirror.phase !== "idle" && mirror.phase !== "uploading" && (
+            <p className="m-0 text-text-secondary">{t(`youtube.mirror_${mirror.phase}`)}</p>
+          )}
+          {mirror.phase === "uploading" && mirror.total === 0 && (
+            <p className="m-0 text-text-secondary">{t("youtube.mirror_uploading")}</p>
           )}
           <Button
             variant="secondary"
