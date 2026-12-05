@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   CheckFill,
@@ -21,7 +21,7 @@ function formatOffsetBadge(ms: number): string {
   return `${sign}${(ms / 1000).toFixed(2)}s`;
 }
 
-export function LyricsProviderIsland() {
+export function LyricsProviderIsland({ trailing }: { trailing?: ReactNode } = {}) {
   const { t } = useTranslation();
   const {
     availableProviders,
@@ -120,29 +120,24 @@ export function LyricsProviderIsland() {
   );
   const currentProvider =
     availableProviders[currentIndex] ?? availableProviders[0];
-  const hasMultiple = availableProviders.length > 1;
 
   return (
     <div
       ref={containerRef}
       className="relative inline-flex items-center pointer-events-auto select-none"
     >
-      <div className="inline-flex items-center h-[34px] box-border rounded-full bg-black/50 backdrop-blur-2xl pl-[12px] pr-[6px] gap-[2px] text-white">
+      <div className="inline-flex items-center h-[32px] box-border rounded-full bg-black/55 backdrop-blur-xl pl-[16px] pr-[8px] text-white">
         <button
           type="button"
           onClick={() => {
-            if (hasMultiple) {
-              setOffsetOpen(false);
-              setDropdownOpen((v) => !v);
-            }
+            setOffsetOpen(false);
+            setDropdownOpen((v) => !v);
           }}
-          className={`flex items-center gap-[4px] h-[26px] pl-[2px] pr-[8px] rounded-full text-[13px] font-[550] tracking-[-0.01em] text-white transition-all border-none bg-transparent ${
-            hasMultiple ? "hover:bg-white/10 cursor-pointer" : "cursor-default"
-          }`}
+          className="mr-[12px] flex items-center gap-[6px] h-[28px] rounded-full border-none bg-transparent pl-[2px] pr-[2px] text-[13px] font-[500] tracking-[-0.01em] text-white cursor-pointer hover:bg-white/10"
           style={{ fontFamily: "var(--font-inter), sans-serif" }}
         >
-          <span className="truncate max-w-[140px]">{currentProvider.provider}</span>
-          {hasMultiple && <DownSmallLine size={14} className="shrink-0 text-white/70" />}
+          <span className="truncate max-w-[160px]">{currentProvider.provider}</span>
+          <DownSmallLine size={14} className="shrink-0 text-white/75" />
         </button>
 
         {!isCurrentPlain && (
@@ -155,9 +150,9 @@ export function LyricsProviderIsland() {
               }}
               aria-label={`${t("player.earlier")} (-0.1s)`}
               title={`${t("player.earlier")} (-0.1s)`}
-              className="w-[28px] h-[26px] rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-all border-none bg-transparent cursor-pointer"
+              className="flex h-[28px] w-[30px] items-center justify-center rounded-full border-none bg-transparent text-white/85 cursor-pointer hover:bg-white/10 hover:text-white active:scale-95"
             >
-              <MinimizeLine size={14} />
+              <MinimizeLine size={15} />
             </button>
 
             <button
@@ -166,13 +161,13 @@ export function LyricsProviderIsland() {
                 setDropdownOpen(false);
                 setOffsetOpen((v) => !v);
               }}
-              className={`flex items-center gap-[5px] h-[26px] px-[8px] rounded-full text-[13px] tabular-nums transition-all border-none bg-transparent hover:bg-white/10 cursor-pointer ${
-                offsetMs !== 0 ? "text-white font-[600]" : "text-white/85 font-[500]"
+              className={`mx-[4px] flex h-[28px] items-center gap-[6px] rounded-full border-none bg-transparent px-[8px] text-[13px] tabular-nums cursor-pointer hover:bg-white/10 ${
+                offsetMs !== 0 ? "font-[600] text-white" : "font-[500] text-white/90"
               }`}
               style={{ fontFamily: "var(--font-inter), sans-serif" }}
               title={t("player.lyrics_offset")}
             >
-              <TimeLine size={14} className={offsetMs !== 0 ? "text-white" : "text-white/75"} />
+              <TimeLine size={14} className="text-white/80" />
               <span>{formatOffsetBadge(offsetMs)}</span>
             </button>
 
@@ -184,16 +179,17 @@ export function LyricsProviderIsland() {
               }}
               aria-label={`${t("player.later")} (+0.1s)`}
               title={`${t("player.later")} (+0.1s)`}
-              className="w-[28px] h-[26px] rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-all border-none bg-transparent cursor-pointer"
+              className="flex h-[28px] w-[30px] items-center justify-center rounded-full border-none bg-transparent text-white/85 cursor-pointer hover:bg-white/10 hover:text-white active:scale-95"
             >
-              <AddLine size={14} />
+              <AddLine size={15} />
             </button>
           </>
         )}
+        {trailing ? <div className="ml-[14px] flex items-center">{trailing}</div> : null}
       </div>
 
       <AnimatePresence>
-        {dropdownOpen && hasMultiple && (
+        {dropdownOpen && (
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}

@@ -201,12 +201,17 @@ export function FullscreenPlayer({
 
       <div
         data-no-window-drag
-        className={`pointer-events-none absolute z-[80] flex items-center gap-[8px] ${
+        className={`pointer-events-none absolute z-[80] flex items-center ${
           showProviderIsland ? "top-[10px] left-1/2 -translate-x-1/2" : "top-[12px] right-[12px]"
         }`}
       >
-        {showProviderIsland && <LyricsProviderIsland />}
-        {isElectron() && <WindowControls placement="inline" isFullscreen />}
+        {showProviderIsland ? (
+          <LyricsProviderIsland
+            trailing={isElectron() ? <WindowControls placement="inline" bare isFullscreen /> : undefined}
+          />
+        ) : (
+          isElectron() && <WindowControls placement="inline" isFullscreen />
+        )}
       </div>
 
       <button
