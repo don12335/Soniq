@@ -20,6 +20,7 @@ import {
 import { LuShuffle } from "react-icons/lu";
 import Button from "@/shared/ui/Button";
 import SongCardWithMenu from "@/features/player/ui/SongCardWithMenu";
+import { MediaBanner } from "@/features/library/ui/MediaBanner";
 import CoverImage from "@/features/covers/ui/CoverImage";
 import { playerEngine } from "@/features/player";
 import { AnimatePresence, motion } from "framer-motion";
@@ -349,9 +350,26 @@ function CollectionContent() {
               isReady ? "opacity-100" : "opacity-0 pointer-events-none"
             }`}
           >
-            <div className="relative z-10 flex flex-row items-stretch gap-[16px] pl-[32px] pr-[16px] h-full w-full min-h-0 box-border mobile:flex-col mobile:items-stretch mobile:gap-[8px] mobile:px-[16px] mobile:overflow-y-auto mobile:overflow-x-hidden">
+            <div className="relative z-10 flex h-full w-full min-h-0 flex-col box-border mobile:overflow-y-auto">
+              {data && (
+                <MediaBanner
+                  coverUrl={data.coverUrl}
+                  title={data.title}
+                  subtitle={data.artists?.map((artist) => artist.name).join(", ") || data.author}
+                  meta={[
+                    data.year,
+                    `${data.tracks.length} ${t("collection.tracks_count")}`,
+                  ].filter(Boolean).join(" · ")}
+                  playLabel={t("common.play_all")}
+                  queueLabel={t("common.add_to_queue")}
+                  onPlay={handlePlayAll}
+                  onShuffle={handleShufflePlay}
+                  onAddToQueue={handleAddToQueue}
+                />
+              )}
+              <div className="flex min-h-0 flex-1 flex-row mobile:flex-col mobile:px-[16px]">
               <div
-                className="shrink-0 w-[280px] self-start pt-[56px] pb-[24px] mobile:w-full mobile:self-stretch mobile:pb-[8px]"
+                className="hidden mobile:block shrink-0 w-[280px] self-start pt-[56px] pb-[24px] mobile:w-full mobile:self-stretch mobile:pb-[8px]"
                 data-no-window-drag
               >
                 <EntitySidebar
@@ -574,7 +592,7 @@ function CollectionContent() {
                     targetScrollTopRef.current = null;
                   }
                 }}
-                className="min-w-0 flex-1 h-full min-h-0 overflow-y-auto overflow-x-hidden px-[8px] pt-[56px] pb-[24px] overscroll-contain mobile:h-auto mobile:flex-none mobile:overflow-visible mobile:px-0 mobile:pt-0"
+                className="min-w-0 flex-1 h-full min-h-0 overflow-y-auto overflow-x-hidden px-[28px] pt-[8px] pb-[24px] overscroll-contain mobile:h-auto mobile:flex-none mobile:overflow-visible mobile:px-0 mobile:pt-[56px]"
                 style={{ willChange: "scroll-position" }}
               >
               <section>
@@ -618,6 +636,7 @@ function CollectionContent() {
                 )}
               </section>
               </div>
+            </div>
             </div>
           </div>
         )}

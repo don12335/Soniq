@@ -44,6 +44,12 @@ import { useCustomizationStore, getBlockStyle } from "@/features/settings";
 import ExplicitBadge from "@/shared/ui/ExplicitBadge";
 import { ArtistLink } from "@/features/artist";
 
+function clock(ms: number): string {
+  const total = Math.max(0, Math.floor((Number.isFinite(ms) ? ms : 0) / 1000));
+  const minutes = Math.floor(total / 60);
+  return `${minutes}:${String(total % 60).padStart(2, "0")}`;
+}
+
 
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   r /= 255;
@@ -574,7 +580,7 @@ function MiniPlayer({
   return (
     <div
       ref={miniPlayerRootRef}
-      className="relative h-[64px] w-full select-none"
+      className="relative h-[78px] w-full select-none"
     >
       <AnimatePresence>
         {volumeOpen && (
@@ -625,7 +631,7 @@ function MiniPlayer({
       </AnimatePresence>
 
       <div
-        className={`relative h-[64px] w-full overflow-hidden cursor-pointer ${
+        className={`relative h-[78px] w-full overflow-hidden cursor-pointer ${
           usesRoundedStyle
             ? `rounded-full border-[0.5px] border-border-tertiary ${
                 hasCustomBg ? "" : "bg-bg-primary"
@@ -815,35 +821,6 @@ function MiniPlayer({
               onPointerDown={(e) => e.stopPropagation()}
             >
               <button
-                type="button"
-                aria-label="Shuffle"
-                title={player.shuffle ? t("player.shuffle_on") : t("player.shuffle_off")}
-                className={`${iconButtonClass} ${
-                  player.shuffle ? activeToggleClass : ""
-                }`}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() => playerEngine.setShuffle(!player.shuffle)}
-              >
-                <Shuffle size={18} weight="Outline" />
-              </button>
-              <button
-                type="button"
-                aria-label={repeatLabel}
-                title={repeatLabel}
-                className={`${iconButtonClass} ${
-                  player.repeat !== "off" ? activeToggleClass : ""
-                }`}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={() =>
-                  playerEngine.setRepeat(
-                    // radio has no repeat-all: it refills instead of looping
-                    nextRepeatMode(player.repeat, isRadioContext(player.playbackContext)),
-                  )
-                }
-              >
-                {repeatIcon}
-              </button>
-              <button
                 ref={speedToggleRef}
                 type="button"
                 aria-label="Speed and Pitch"
@@ -947,70 +924,86 @@ function MiniPlayer({
           </div>
         </div>
 
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[2px]">
           <div
-            className="pointer-events-auto flex items-center gap-[8px] prevent-seek cursor-default"
+            className="pointer-events-auto flex items-center gap-[6px] prevent-seek cursor-default"
             onPointerDown={(e) => e.stopPropagation()}
           >
             <button
               type="button"
+              aria-label="Shuffle"
+              title={player.shuffle ? t("player.shuffle_on") : t("player.shuffle_off")}
+              className={`${iconButtonClass} ${player.shuffle ? activeToggleClass : "text-text-secondary"}`}
+              onClick={() => playerEngine.setShuffle(!player.shuffle)}
+            >
+              <Shuffle size={16} weight="Outline" />
+            </button>
+            <button
+              type="button"
               aria-label="Previous track"
               className={`${iconButtonClass} text-text-secondary hover:text-text-primary`}
-              onPointerDown={(e) => e.stopPropagation()}
               onClick={() => {
                 void playerEngine.skipPrevious();
               }}
-              style={{ cursor: "pointer" }}
             >
               <SkipPrevious size={18} weight="Bold" />
             </button>
             <button
               type="button"
               aria-label={isPlaying ? "Pause" : "Play"}
-              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-btn-primary-bg text-btn-primary-text transition-all duration-150 ease-out hover:scale-105 active:scale-[0.96] border-none cursor-pointer shadow-sm"
-              onPointerDown={(e) => e.stopPropagation()}
+              className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-full border-none bg-[#d7f5c8] text-black shadow-sm cursor-pointer"
               onClick={() => {
                 void playerEngine.togglePlayPause();
               }}
-              style={{ cursor: "pointer" }}
             >
-              {/* keep the morph icon mounted through the loading state
-                  (spinner overlays it) — swapping it out on "loading" would
-                  remount MorphIcon when the track starts, which skips the
-                  play -> pause morph animation. */}
               <span className="relative flex h-[16px] w-[16px] items-center justify-center">
-                <span
-                  className={`absolute inset-0 flex items-center justify-center ${
-                    isLoading ? "opacity-0" : ""
-                  } transition-transform ${
-                    isPlaying ? "" : "translate-x-[0.5px]"
-                  }`}
-                >
+                <span className={`absolute inset-0 flex items-center justify-center ${isLoading ? "opacity-0" : ""} ${isPlaying ? "" : "translate-x-[0.5px]"}`}>
                   <PlayerMorphIcon
                     icon={isPlaying ? ICON_PAUSE : ICON_PLAY}
                     size={16}
                   />
                 </span>
-                {isLoading && (
-                  <span
-                    className="absolute h-[16px] w-[16px] animate-spin rounded-full border-[2px] border-current border-t-transparent"
-                    aria-label="Loading playback"
-                  />
-                )}
               </span>
             </button>
             <button
               type="button"
               aria-label="Next track"
               className={`${iconButtonClass} text-text-secondary hover:text-text-primary`}
-              onPointerDown={(e) => e.stopPropagation()}
               onClick={() => {
                 void playerEngine.skipNext();
               }}
-              style={{ cursor: "pointer" }}
             >
               <SkipNext size={18} weight="Bold" />
             </button>
+            <button
+              type="button"
+              aria-label={repeatLabel}
+              title={repeatLabel}
+              className={`${iconButtonClass} ${player.repeat !== "off" ? activeToggleClass : "text-text-secondary"}`}
+              onClick={() =>
+                playerEngine.setRepeat(nextRepeatMode(player.repeat, isRadioContext(player.playbackContext)))
+              }
+            >
+              {repeatIcon}
+            </button>
+          </div>
+          <div
+            className="pointer-events-auto flex w-[min(460px,42vw)] items-center gap-[8px] px-[8px] prevent-seek"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <span className="w-[36px] text-right text-[11px] tabular-nums text-text-tertiary">
+              {clock(scrubRatio !== null ? scrubRatio * durationMs : player.positionMs)}
+            </span>
+            <TimelineSlider
+              positionMs={player.positionMs}
+              durationMs={durationMs}
+              onSeek={(pos) => playerEngine.seek(pos)}
+              size="xs"
+              fillClassName="bg-[#d7f5c8]"
+              trackBg="rgba(255,255,255,0.12)"
+              className="!h-[12px] min-w-0 flex-1"
+            />
+            <span className="w-[36px] text-[11px] tabular-nums text-text-tertiary">{clock(durationMs)}</span>
           </div>
         </div>
       </div>

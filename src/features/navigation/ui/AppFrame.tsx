@@ -12,6 +12,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Search3Line, CloseCircleFill } from "@mingcute/react";
 import Sidebar from "./Sidebar";
 import WindowControls from "./WindowControls";
+import { TitleStatus } from "./TitleStatus";
 import PageTransition from "./PageTransition";
 import RightDrawer from "./RightDrawer";
 import { ShellBackground, useShellBackground } from "./ShellBackground";
@@ -713,6 +714,7 @@ export default function AppFrame({ children }: AppFrameProps) {
       <AccountModal />
       <UpdateModal />
       <UpdateToastBridge />
+      {!isFullscreenPlayer && <TitleStatus />}
       <WindowControls
         isFullscreen={isFullscreenPlayer}
         style={{

@@ -2,13 +2,15 @@ import { selectEffectiveBackground, selectBlockConfig } from "@/features/setting
 import { memo } from "react";
 import AppImage from "@/features/covers/ui/AppImage";
 import { Link, useLocation } from "react-router-dom";
-import { User3Fill } from "@mingcute/react";
+import { Folder2Fill, HeartFill, TimeFill, User3Fill } from "@mingcute/react";
 import { sidebarNavItems } from "../data/navigation";
 // Soniq has a single black-and-white mark, so the old colour variants are gone
 import logo from "@/assets/soniq-mark.png";
 import { useTranslation } from "@/languages";
 import { useTheme } from "next-themes";
 import { useModalStore } from "@/features/library";
+import { usePlaylistsList } from "@/features/library/hooks";
+import CoverImage from "@/features/covers/ui/CoverImage";
 import { useCustomizationStore, getBlockStyle } from "@/features/settings";
 import { Tooltip } from "@/shared/ui";
 
@@ -19,7 +21,9 @@ interface SidebarProps {
 }
 
 function Sidebar({ searchOpen, onSearchToggle }: SidebarProps) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const selectedPlaylist = new URLSearchParams(search).get("id");
+  const { data: playlistData } = usePlaylistsList();
   const { t } = useTranslation();
   const settingsOpen = useModalStore((state) => state.settingsOpen);
   const toggleSettings = useModalStore((state) => state.toggleSettings);
@@ -182,13 +186,64 @@ function Sidebar({ searchOpen, onSearchToggle }: SidebarProps) {
           />
         </div>
 
-        <nav className="relative flex-1 flex flex-col items-center gap-[24px] pt-[12px]">
+        <nav className="relative flex shrink-0 flex-col items-center gap-[18px] pt-[8px]">
           {renderNavItems()}
+          {renderSettingsButton()}
         </nav>
 
-        <div className="pt-[16px] pb-[16px] shrink-0 flex flex-col justify-center items-center gap-[22px]">
+        <div className="mt-[14px] flex min-h-0 flex-1 flex-col items-center gap-[10px] overflow-y-auto pb-[8px]">
+          <Tooltip content={t("library.liked_songs")} side="right" sideOffset={12}>
+            <Link
+              to="/library/playlist?id=likes"
+              aria-current={pathname.startsWith("/library/playlist") && selectedPlaylist === "likes" ? "page" : undefined}
+              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[10px] bg-gradient-to-br from-rose-400/80 to-indigo-500/70 text-white ${
+                selectedPlaylist === "likes" ? "ring-2 ring-white" : ""
+              }`}
+            >
+              <HeartFill size={18} />
+            </Link>
+          </Tooltip>
+          <Tooltip content={t("library.history")} side="right" sideOffset={12}>
+            <Link
+              to="/history"
+              aria-current={pathname === "/history" ? "page" : undefined}
+              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[10px] bg-white/10 text-text-primary ${
+                pathname === "/history" ? "ring-2 ring-white" : ""
+              }`}
+            >
+              <TimeFill size={18} />
+            </Link>
+          </Tooltip>
+          <Tooltip content={t("library.title")} side="right" sideOffset={12}>
+            <Link
+              to="/library"
+              aria-current={pathname === "/library" ? "page" : undefined}
+              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[10px] bg-white/10 text-text-primary ${
+                pathname === "/library" ? "ring-2 ring-white" : ""
+              }`}
+            >
+              <Folder2Fill size={18} />
+            </Link>
+          </Tooltip>
+          {playlistData?.playlists.map((playlist) => (
+            <Tooltip key={playlist.id} content={playlist.title} side="right" sideOffset={12}>
+              <Link
+                to={`/library/playlist?id=${encodeURIComponent(playlist.id)}`}
+                aria-current={selectedPlaylist === playlist.id ? "page" : undefined}
+                className={`block h-[36px] w-[36px] overflow-hidden rounded-[10px] bg-bg-elevated ${
+                  selectedPlaylist === playlist.id ? "ring-2 ring-white" : ""
+                }`}
+              >
+                {playlist.coverUrl ? (
+                  <CoverImage src={playlist.coverUrl} alt="" width={36} height={36} className="h-full w-full object-cover" />
+                ) : null}
+              </Link>
+            </Tooltip>
+          ))}
+        </div>
+
+        <div className="shrink-0 flex justify-center items-center pb-[16px] pt-[8px]">
           {renderAccountButton()}
-          {renderSettingsButton()}
         </div>
       </div>
     </aside>
