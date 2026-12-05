@@ -1109,6 +1109,9 @@
     "copied": "已複製代碼",
     "open_page": "開啟頁面",
     "signed_in": "已登入 YouTube Music",
+    "mirror_uploading": "正在把這個裝置上的聆聽紀錄、喜歡與歌單放進 YouTube Music…",
+    "mirror_done": "已和 YouTube Music 互通。在這裡聽的歌，打開 YouTube Music 也看得到。",
+    "mirror_error": "有一部分還沒放進 YouTube Music，下次開啟會再試。",
     "sign_in_failed": "登入失敗",
     "errors": {
       "expired": "登入代碼已過期，請再試一次",

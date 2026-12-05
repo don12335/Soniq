@@ -10,6 +10,10 @@ import {
   subscribeToYoutubeAuth,
   subscribeToYoutubeSignIn,
 } from "@/shared/media/innertube/youtubeAuth";
+import {
+  getYoutubeMirrorPhase,
+  subscribeToYoutubeMirror,
+} from "@/shared/media/innertube/youtubeMirror";
 
 export default function YoutubeAccountSection() {
   const { t } = useTranslation();
@@ -29,6 +33,11 @@ export default function YoutubeAccountSection() {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const prompt = signIn.prompt;
+  const mirror = useSyncExternalStore(
+    subscribeToYoutubeMirror,
+    getYoutubeMirrorPhase,
+    getYoutubeMirrorPhase,
+  );
 
   return (
     <section className="rounded-2xl border border-border-primary/60 bg-bg-panel p-[16px] text-text-primary dark:border-transparent dark:bg-white/[0.035]">
@@ -38,6 +47,9 @@ export default function YoutubeAccountSection() {
       {signedIn ? (
         <div className="mt-3 space-y-3 text-[13px]">
           <p className="m-0 text-text-secondary">{t("youtube.signed_in")}</p>
+          {mirror !== "idle" && (
+            <p className="m-0 text-text-secondary">{t(`youtube.mirror_${mirror}`)}</p>
+          )}
           <Button
             variant="secondary"
             disabled={busy}
