@@ -188,10 +188,9 @@ function Sidebar({ searchOpen, onSearchToggle }: SidebarProps) {
 
         <nav className="relative flex shrink-0 flex-col items-center gap-[18px] pt-[8px]">
           {renderNavItems()}
-          {renderSettingsButton()}
         </nav>
 
-        <div className="mt-[14px] flex min-h-0 flex-1 flex-col items-center gap-[10px] overflow-y-auto pb-[8px]">
+        <div className="mt-[14px] flex min-h-0 flex-1 flex-col items-center gap-[10px] overflow-y-auto px-[6px] pb-[8px] pt-[6px]">
           <Tooltip content={t("library.liked_songs")} side="right" sideOffset={12}>
             <Link
               to="/library/playlist?id=likes"
@@ -242,8 +241,9 @@ function Sidebar({ searchOpen, onSearchToggle }: SidebarProps) {
           ))}
         </div>
 
-        <div className="shrink-0 flex justify-center items-center pb-[16px] pt-[8px]">
+        <div className="shrink-0 flex flex-col justify-center items-center gap-[22px] pb-[16px] pt-[8px]">
           {renderAccountButton()}
+          {renderSettingsButton()}
         </div>
       </div>
     </aside>

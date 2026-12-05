@@ -44,12 +44,6 @@ import { useCustomizationStore, getBlockStyle } from "@/features/settings";
 import ExplicitBadge from "@/shared/ui/ExplicitBadge";
 import { ArtistLink } from "@/features/artist";
 
-function clock(ms: number): string {
-  const total = Math.max(0, Math.floor((Number.isFinite(ms) ? ms : 0) / 1000));
-  const minutes = Math.floor(total / 60);
-  return `${minutes}:${String(total % 60).padStart(2, "0")}`;
-}
-
 
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   r /= 255;
@@ -580,7 +574,7 @@ function MiniPlayer({
   return (
     <div
       ref={miniPlayerRootRef}
-      className="relative h-[78px] w-full select-none"
+      className="relative h-[64px] w-full select-none"
     >
       <AnimatePresence>
         {volumeOpen && (
@@ -631,7 +625,7 @@ function MiniPlayer({
       </AnimatePresence>
 
       <div
-        className={`relative h-[78px] w-full overflow-hidden cursor-pointer ${
+        className={`relative h-[64px] w-full overflow-hidden cursor-pointer ${
           usesRoundedStyle
             ? `rounded-full border-[0.5px] border-border-tertiary ${
                 hasCustomBg ? "" : "bg-bg-primary"
@@ -951,7 +945,7 @@ function MiniPlayer({
             <button
               type="button"
               aria-label={isPlaying ? "Pause" : "Play"}
-              className="inline-flex h-[40px] w-[40px] items-center justify-center rounded-full border-none bg-[#d7f5c8] text-black shadow-sm cursor-pointer"
+              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-btn-primary-bg text-btn-primary-text transition-all duration-150 ease-out hover:scale-105 active:scale-[0.96] border-none cursor-pointer shadow-sm"
               onClick={() => {
                 void playerEngine.togglePlayPause();
               }}
@@ -986,24 +980,6 @@ function MiniPlayer({
             >
               {repeatIcon}
             </button>
-          </div>
-          <div
-            className="pointer-events-auto flex w-[min(460px,42vw)] items-center gap-[8px] px-[8px] prevent-seek"
-            onPointerDown={(e) => e.stopPropagation()}
-          >
-            <span className="w-[36px] text-right text-[11px] tabular-nums text-text-tertiary">
-              {clock(scrubRatio !== null ? scrubRatio * durationMs : player.positionMs)}
-            </span>
-            <TimelineSlider
-              positionMs={player.positionMs}
-              durationMs={durationMs}
-              onSeek={(pos) => playerEngine.seek(pos)}
-              size="xs"
-              fillClassName="bg-[#d7f5c8]"
-              trackBg="rgba(255,255,255,0.12)"
-              className="!h-[12px] min-w-0 flex-1"
-            />
-            <span className="w-[36px] text-[11px] tabular-nums text-text-tertiary">{clock(durationMs)}</span>
           </div>
         </div>
       </div>

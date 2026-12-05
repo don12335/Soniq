@@ -103,7 +103,7 @@ export function FullscreenPlayer({
 
         <div className="flex-1 h-full min-h-0 pl-2 pr-6 flex flex-col relative">
           {showProviderIsland && (
-            <div className="absolute top-[12px] left-1/2 -translate-x-1/2 z-30 pointer-events-none flex justify-center">
+            <div className="absolute top-[12px] right-[118px] z-30 pointer-events-none flex justify-end">
               <LyricsProviderIsland />
             </div>
           )}
