@@ -37,7 +37,7 @@ import { usePlayerStore } from "../store/playerStore";
 import { toVolumeGain, toVolumeLevel } from "../engine/volume";
 import { VolumePicker } from "./VolumePicker";
 import { SpeedPitchPicker } from "./SpeedPitchPicker";
-import { TimelineSlider } from "./TimelineSlider";
+import { TimelineSlider, formatPlaybackTime } from "./TimelineSlider";
 import { useTheme } from "next-themes";
 import { useCoverReady, CoverImage } from "@/features/covers";
 import { useCustomizationStore, getBlockStyle } from "@/features/settings";
@@ -212,7 +212,7 @@ function MiniPlayer({
       : typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "light";
   const miniPlayerStyle = usePlayerStore((state) => state.miniPlayerStyle);
   const usesRoundedStyle = !embedded && miniPlayerStyle === "rounded";
-  const usesBackgroundProgress = true;
+  const usesBackgroundProgress = !embedded;
   const backgroundImage = useCustomizationStore(selectEffectiveBackground);
   const miniplayerConfig = useCustomizationStore(selectBlockConfig("miniplayer"));
   const hasCustomBg = Boolean(backgroundImage && !isLight);
@@ -625,7 +625,9 @@ function MiniPlayer({
       </AnimatePresence>
 
       <div
-        className={`relative h-[64px] w-full overflow-hidden cursor-pointer ${
+        className={`relative w-full overflow-hidden cursor-pointer ${
+          embedded ? "h-[78px]" : "h-[64px]"
+        } ${
           usesRoundedStyle
             ? `rounded-full border-[0.5px] border-border-tertiary ${
                 hasCustomBg ? "" : "bg-bg-primary"
@@ -640,6 +642,7 @@ function MiniPlayer({
         }`}
         style={miniplayerCustomStyle}
         onPointerDown={(e) => {
+          if (embedded) return;
 
           if (e.button !== 0) return;
           const target = e.target as Element | null;
@@ -720,7 +723,7 @@ function MiniPlayer({
         <div
           className={`relative grid h-full pointer-events-none ${
             embedded
-              ? "grid-cols-[280px_minmax(0,1fr)_260px]"
+              ? "grid-cols-[250px_minmax(0,1fr)_380px]"
               : "grid-cols-[286px_minmax(0,1fr)]"
           } ${!usesRoundedStyle && !embedded ? "pb-[4px]" : ""}`}
         >
@@ -915,14 +918,29 @@ function MiniPlayer({
                 <Sidebar size={20} weight="Bold" />
               </button>
             </div>
+            {embedded && (
+              <div
+                className="ml-[10px] w-[108px] pointer-events-auto prevent-seek"
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <VolumePicker showIcon={false} size="sm" className="w-full" />
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[2px]">
+        <div
+          className={`pointer-events-none absolute flex items-center justify-center ${
+            embedded ? "inset-y-0 left-[250px] right-[380px]" : "inset-0"
+          }`}
+        >
           <div
-            className="pointer-events-auto flex items-center gap-[6px] prevent-seek cursor-default"
+            className={`pointer-events-auto flex prevent-seek cursor-default ${
+              embedded ? "w-full max-w-[520px] flex-col items-stretch gap-[6px] px-[8px]" : "items-center gap-[6px]"
+            }`}
             onPointerDown={(e) => e.stopPropagation()}
           >
+            <div className="flex items-center justify-center gap-[6px]">
             <button
               type="button"
               aria-label="Shuffle"
@@ -945,7 +963,7 @@ function MiniPlayer({
             <button
               type="button"
               aria-label={isPlaying ? "Pause" : "Play"}
-              className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-full bg-btn-primary-bg text-btn-primary-text transition-all duration-150 ease-out hover:scale-105 active:scale-[0.96] border-none cursor-pointer shadow-sm"
+              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full bg-btn-primary-bg text-btn-primary-text transition-all duration-150 ease-out hover:scale-105 active:scale-[0.96] border-none cursor-pointer shadow-sm"
               onClick={() => {
                 void playerEngine.togglePlayPause();
               }}
@@ -980,6 +998,27 @@ function MiniPlayer({
             >
               {repeatIcon}
             </button>
+            </div>
+            {embedded && (
+              <div className="flex w-full items-center gap-[8px]">
+                <span className="w-[34px] shrink-0 text-right text-[11px] tabular-nums text-text-tertiary">
+                  {formatPlaybackTime(player.positionMs)}
+                </span>
+                <TimelineSlider
+                  positionMs={player.positionMs}
+                  durationMs={durationMs}
+                  onSeek={(pos) => playerEngine.seek(pos)}
+                  size="xs"
+                  fillColor={accentColorSolid || undefined}
+                  fillClassName={!accentColorSolid ? (isLight ? "bg-text-primary" : "bg-white") : undefined}
+                  trackBg={isLight ? "rgba(0, 0, 0, 0.08)" : "rgba(255, 255, 255, 0.16)"}
+                  className="!h-[16px] min-w-0 flex-1"
+                />
+                <span className="w-[34px] shrink-0 text-[11px] tabular-nums text-text-tertiary">
+                  {formatPlaybackTime(durationMs)}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </div>

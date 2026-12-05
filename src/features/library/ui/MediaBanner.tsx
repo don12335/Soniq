@@ -77,8 +77,9 @@ export function MediaBanner({
         <div className="flex items-center gap-[8px]">
           <Button
             variant="primary"
+            size="sm"
             onClick={onPlay}
-            className="!h-[36px] !rounded-full !px-[16px] !text-[13px] !font-[600]"
+            className="!h-[36px] !min-h-[36px] !max-h-[36px] !rounded-full !px-[16px] !text-[13px] !font-[600]"
           >
             <PlayFill size={14} />
             <span>{playLabel}</span>
@@ -104,7 +105,7 @@ export function MediaBanner({
         </div>
         <div className="flex shrink-0 items-center gap-[8px]">
           {onSearchQuery && (
-            <label className="flex h-[36px] w-[260px] items-center gap-[8px] rounded-full bg-text-primary/[0.07] pl-[12px] pr-[8px] text-text-tertiary ring-1 ring-inset ring-text-primary/10 transition-[background,box-shadow] duration-150 focus-within:bg-text-primary/[0.11] focus-within:ring-text-primary/25">
+            <label className="box-border flex h-[36px] min-h-[36px] max-h-[36px] w-[260px] items-center gap-[8px] rounded-full bg-text-primary/[0.07] pl-[12px] pr-[8px] text-text-tertiary ring-1 ring-inset ring-text-primary/10 transition-[background,box-shadow] duration-150 focus-within:bg-text-primary/[0.11] focus-within:ring-text-primary/25">
               <Search2Line size={16} className="shrink-0" />
               <input
                 ref={inputRef}
@@ -157,7 +158,7 @@ export function MediaBanner({
                 type="button"
                 aria-label={t("common.more")}
                 title={t("common.more")}
-                className="inline-flex h-[36px] w-[36px] items-center justify-center rounded-full border-0 bg-transparent text-text-secondary hover:bg-text-primary/10 hover:text-text-primary cursor-pointer"
+                className="box-border inline-flex h-[36px] min-h-[36px] max-h-[36px] w-[36px] items-center justify-center rounded-full border-0 bg-transparent text-text-secondary hover:bg-text-primary/10 hover:text-text-primary cursor-pointer"
               >
                 <More2Line size={18} />
               </button>
