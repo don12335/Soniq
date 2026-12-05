@@ -14,7 +14,9 @@ import {
   useExternalItems,
   useLikedTrackCount,
 } from "../hooks";
-import { HeartFill, AddLine } from "@mingcute/react";
+import { AddLine } from "@mingcute/react";
+import likesCover from "@/assets/likes-cover.svg";
+import historyCover from "@/assets/history-cover.svg";
 import { useTranslation } from "@/languages";
 import { useModalStore } from "../store/modalStore";
 import { useImportStore } from "../store/importStore";
@@ -57,11 +59,15 @@ function LikesPlaylistCard({
   isLoading,
   onClick,
   viewMode = "grid",
+  title,
+  coverSrc,
 }: {
   count?: number;
   isLoading?: boolean;
   onClick: () => void;
   viewMode?: LibraryViewMode;
+  title: string;
+  coverSrc?: string;
 }) {
   const { t } = useTranslation();
   const hasCustomBg = useIsContentTransparent();
@@ -78,10 +84,9 @@ function LikesPlaylistCard({
               hasCustomBg ? "apple-glass-static" : "bg-bg-panel"
             }`}
           >
-            <HeartFill
-              size={26}
-              className={hasCustomBg ? "text-white" : "text-zinc-400 dark:text-zinc-500"}
-            />
+            {coverSrc ? (
+              <img src={coverSrc} alt="" draggable={false} className="h-full w-full object-cover" />
+            ) : null}
           </div>
 
           <div className="min-w-0 flex flex-col gap-[2px]">
@@ -92,7 +97,7 @@ function LikesPlaylistCard({
                 fontWeight: 400,
               }}
             >
-              {t("library.liked_songs")}
+              {title}
             </h3>
             <p
               className="m-0 flex min-w-0 items-center text-[15px] leading-[1.2] overflow-hidden text-text-secondary"
@@ -101,7 +106,7 @@ function LikesPlaylistCard({
                 fontWeight: 350,
               }}
             >
-              {isLoading || count === undefined ? (
+            {count === undefined && !isLoading ? null : isLoading || count === undefined ? (
                 <span className="h-[12px] w-[60px] animate-pulse rounded bg-border-alpha-14" />
               ) : (
                 t("common.songs", { count })
@@ -124,19 +129,18 @@ function LikesPlaylistCard({
           hasCustomBg ? "apple-glass-static" : "bg-bg-panel"
         }`}
       >
-        <HeartFill
-          size={52}
-          className={hasCustomBg ? "text-white" : "text-zinc-400 dark:text-zinc-500"}
-        />
+        {coverSrc ? (
+          <img src={coverSrc} alt="" draggable={false} className="h-full w-full object-cover" />
+        ) : null}
       </div>
       <div className="flex flex-col gap-[4px]">
         <span className="truncate text-[14px] font-[500] text-text-primary">
-          {t("library.liked_songs")}
+          {title}
         </span>
-        {isLoading || count === undefined ? (
-          <div className="h-[13px] w-[56%] animate-pulse rounded bg-border-alpha-14" />
+        {count === undefined && !isLoading ? null : isLoading || count === undefined ? (
+          <span className="h-[12px] w-[60px] animate-pulse rounded bg-border-alpha-14" />
         ) : (
-          <span className="truncate text-[13px] text-text-tertiary">
+          <span className="truncate text-[13px] text-text-secondary">
             {t("common.songs", { count })}
           </span>
         )}
@@ -421,12 +425,21 @@ export default function LibraryPage() {
                       ? [
                           <LikesPlaylistCard
                             key="likes-playlist-card"
+                            title={t("library.liked_songs")}
+                            coverSrc={likesCover}
                             count={likedCount}
                             isLoading={likedCountLoading}
                             viewMode={viewMode}
                             onClick={() =>
                               navigate("/library/playlist?id=likes")
                             }
+                          />,
+                          <LikesPlaylistCard
+                            key="history-card"
+                            title={t("library.history")}
+                            coverSrc={historyCover}
+                            viewMode={viewMode}
+                            onClick={() => navigate("/history")}
                           />,
                           ...(isImporting && importJob
                             ? [

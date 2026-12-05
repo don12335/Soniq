@@ -23,6 +23,7 @@ export class PoTokenService {
   private ready: Promise<void> | null = null;
   private markReady: (() => void) | null = null;
   private nextId = 1;
+  private idleTimer: NodeJS.Timeout | null = null;
   private readonly pending = new Map<number, PendingMint>();
 
   constructor(private readonly preloadPath: string) {
@@ -52,6 +53,7 @@ export class PoTokenService {
     clearTimeout(entry.timer);
     if (result.token) entry.resolve(result.token);
     else entry.reject(new Error(result.error || "PO token minting failed"));
+    this.releaseWhenIdle();
   }
 
   private start(): Promise<void> {
@@ -112,7 +114,16 @@ export class PoTokenService {
       }, MINT_TIMEOUT_MS);
       this.pending.set(id, { resolve, reject, timer });
       win.webContents.send("potoken:mint", { id, identifier });
+      void this.releaseWhenIdle();
     });
+  }
+
+  private releaseWhenIdle(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      if (this.pending.size === 0) this.destroy();
+    }, 15_000);
   }
 
   destroy(): void {

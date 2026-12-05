@@ -13,8 +13,14 @@ import { useTranslation } from "@/languages";
 import { useModalStore } from "../store/modalStore";
 import { LuTrash2 } from "react-icons/lu";
 import { PinLine } from "@mingcute/react";
-import { getPinnedPlaylistIds, isPlaylistPinned, subscribePinnedPlaylists, togglePinnedPlaylist } from "../store/pinnedPlaylists";
+import { isMobileLayout } from "@/shared/platform/layout";
 import { useSyncExternalStore } from "react";
+import {
+  getPinnedPlaylistIds,
+  isPlaylistPinned,
+  subscribePinnedPlaylists,
+  togglePinnedPlaylist,
+} from "../store/pinnedPlaylists";
 import {
   More2Fill,
   PlaylistFill,
@@ -73,7 +79,7 @@ function useItemMenuItems(item: LibraryItemViewModel): DropdownMenuItem[] {
           ? "album"
           : "playlist";
     const items: DropdownMenuItem[] = [];
-    if (item.kind === "playlist" && item.href.startsWith("/library/playlist")) {
+    if (!isMobileLayout() && item.kind === "playlist" && item.href.startsWith("/library/playlist")) {
       items.push({
         id: "pin",
         label: isPlaylistPinned(item.id) ? t("common.unpin_playlist") : t("common.pin_playlist"),

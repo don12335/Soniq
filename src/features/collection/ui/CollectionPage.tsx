@@ -4,8 +4,8 @@ import CollectionPageSkeleton from "./CollectionPageSkeleton";
 import {
   AddLine,
   PlayFill,
-  NewFolderLine,
-  FolderCheckFill,
+  BookmarkFill,
+  BookmarkLine,
   ShareForwardLine,
   PlaylistFill,
   PlaylistLine,
@@ -372,6 +372,21 @@ function CollectionContent() {
                   searchFocusToken={search.focusToken}
                   searchMatchCount={search.matches?.length ?? null}
                   searchTotalCount={data.tracks.length}
+                  onSave={isDailyMix ? undefined : handleSaveToLibrary}
+                  saved={inLibrary}
+                  saveLabel={inLibrary ? t("common.remove_from_library") : t("common.save_to_library")}
+                  menuItems={
+                    isDailyMix
+                      ? undefined
+                      : [
+                          {
+                            id: "share",
+                            icon: <ShareForwardLine size={15} />,
+                            label: t("common.share"),
+                            onClick: handleShare,
+                          },
+                        ]
+                  }
                 />
               )}
               <div className="flex min-h-0 flex-1 flex-row mobile:flex-col mobile:px-[16px]">
@@ -538,6 +553,17 @@ function CollectionContent() {
                           <LuShuffle size={16} />
                         </Button>
 
+                        {!isDailyMix && (
+                          <Button
+                            variant={hasCustomBg ? "glass-action" : "outline"}
+                            onClick={handleSaveToLibrary}
+                            className="!h-[36px] !w-[36px] shrink-0 !p-0 flex items-center justify-center text-text-primary"
+                            title={inLibrary ? t("common.remove_from_library") : t("common.save_to_library")}
+                          >
+                            {inLibrary ? <BookmarkFill size={16} /> : <BookmarkLine size={16} />}
+                          </Button>
+                        )}
+
                         <Button
                           variant={hasCustomBg ? "glass-action" : "outline"}
                           onClick={search.toggle}
@@ -564,18 +590,6 @@ function CollectionContent() {
                               </Button>
                             }
                             items={[
-                              {
-                                id: "library",
-                                icon: inLibrary ? (
-                                  <FolderCheckFill size={16} />
-                                ) : (
-                                  <NewFolderLine size={16} />
-                                ),
-                                label: inLibrary
-                                  ? t("common.remove_from_library")
-                                  : t("common.save_to_library"),
-                                onClick: handleSaveToLibrary,
-                              },
                               {
                                 id: "share",
                                 icon: <ShareForwardLine size={16} />,
