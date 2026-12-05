@@ -713,15 +713,16 @@ export default function AppFrame({ children }: AppFrameProps) {
       <AccountModal />
       <UpdateModal />
       <UpdateToastBridge />
-      <WindowControls
-        isFullscreen={isFullscreenPlayer}
-        style={{
-          top: isFullscreenPlayer ? 12 : 18,
-          right: isFullscreenPlayer ? 12 : 18,
-          transition: "all 0.28s cubic-bezier(0.22, 1, 0.36, 1)",
-          zIndex: 80,
-        }}
-      />
+      {!isFullscreenPlayer && (
+        <WindowControls
+          style={{
+            top: 18,
+            right: 18,
+            transition: "all 0.28s cubic-bezier(0.22, 1, 0.36, 1)",
+            zIndex: 80,
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -15,6 +15,33 @@ import CoverImage from "@/features/covers/ui/CoverImage";
 import { useCustomizationStore, getBlockStyle } from "@/features/settings";
 import { Tooltip } from "@/shared/ui";
 
+function PlaylistRailCover({ urls }: { urls: string[] }) {
+  const covers = urls.filter(Boolean).slice(0, 4);
+  if (covers.length === 0) return null;
+  if (covers.length === 1) {
+    return (
+      <CoverImage src={covers[0]} alt="" width={36} height={36} className="h-full w-full object-cover" />
+    );
+  }
+  const sideBySide = covers.length === 2;
+  return (
+    <div
+      className={`grid h-full w-full gap-px bg-black/40 ${
+        sideBySide ? "grid-cols-2 grid-rows-1" : "grid-cols-2 grid-rows-2"
+      }`}
+    >
+      {covers.map((url, index) => (
+        <div
+          key={`${url}-${index}`}
+          className={`relative min-h-0 overflow-hidden ${covers.length === 3 && index === 0 ? "row-span-2" : ""}`}
+        >
+          <CoverImage src={url} alt="" fill className="object-cover" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 
 interface SidebarProps {
   searchOpen: boolean;
@@ -228,9 +255,7 @@ function Sidebar({ searchOpen, onSearchToggle }: SidebarProps) {
                   selectedPlaylist === playlist.id ? "ring-2 ring-white" : ""
                 }`}
               >
-                {playlist.coverUrl ? (
-                  <CoverImage src={playlist.coverUrl} alt="" width={36} height={36} className="h-full w-full object-cover" />
-                ) : null}
+                <PlaylistRailCover urls={playlist.coverUrls?.length ? playlist.coverUrls : playlist.coverUrl ? [playlist.coverUrl] : []} />
               </Link>
             </Tooltip>
           ))}

@@ -6,6 +6,7 @@ import {
   AddLine,
   MinimizeLine,
   Refresh1Line,
+  DownSmallLine,
 } from "@mingcute/react";
 import { useLyricsStore, hasSyncedLyricsSources } from "../store/lyricsStore";
 import { useTranslation } from "@/languages";
@@ -126,7 +127,7 @@ export function LyricsProviderIsland() {
       ref={containerRef}
       className="relative inline-flex items-center pointer-events-auto select-none"
     >
-      <div className="inline-flex items-center h-[32px] box-border rounded-full bg-black/55 backdrop-blur-xl px-[10px] gap-[2px] text-white">
+      <div className="inline-flex items-center h-[34px] box-border rounded-full bg-black/50 backdrop-blur-2xl pl-[12px] pr-[6px] gap-[2px] text-white">
         <button
           type="button"
           onClick={() => {
@@ -135,12 +136,13 @@ export function LyricsProviderIsland() {
               setDropdownOpen((v) => !v);
             }
           }}
-          className={`flex items-center h-[26px] px-[6px] rounded-full text-[12px] font-[500] text-white transition-all border-none bg-transparent ${
+          className={`flex items-center gap-[4px] h-[26px] pl-[2px] pr-[8px] rounded-full text-[13px] font-[550] tracking-[-0.01em] text-white transition-all border-none bg-transparent ${
             hasMultiple ? "hover:bg-white/10 cursor-pointer" : "cursor-default"
           }`}
           style={{ fontFamily: "var(--font-inter), sans-serif" }}
         >
-          <span className="truncate max-w-[120px]">{currentProvider.provider}</span>
+          <span className="truncate max-w-[140px]">{currentProvider.provider}</span>
+          {hasMultiple && <DownSmallLine size={14} className="shrink-0 text-white/70" />}
         </button>
 
         {!isCurrentPlain && (
@@ -153,9 +155,9 @@ export function LyricsProviderIsland() {
               }}
               aria-label={`${t("player.earlier")} (-0.1s)`}
               title={`${t("player.earlier")} (-0.1s)`}
-              className="w-[22px] h-[26px] rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-all border-none bg-transparent cursor-pointer"
+              className="w-[28px] h-[26px] rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-all border-none bg-transparent cursor-pointer"
             >
-              <MinimizeLine size={12} />
+              <MinimizeLine size={14} />
             </button>
 
             <button
@@ -164,13 +166,13 @@ export function LyricsProviderIsland() {
                 setDropdownOpen(false);
                 setOffsetOpen((v) => !v);
               }}
-              className={`flex items-center gap-[4px] h-[26px] px-[4px] rounded-full text-[12px] font-mono transition-all border-none bg-transparent hover:bg-white/10 cursor-pointer ${
-                offsetMs !== 0 ? "text-white font-[600]" : "text-white/80 font-[500]"
+              className={`flex items-center gap-[5px] h-[26px] px-[8px] rounded-full text-[13px] tabular-nums transition-all border-none bg-transparent hover:bg-white/10 cursor-pointer ${
+                offsetMs !== 0 ? "text-white font-[600]" : "text-white/85 font-[500]"
               }`}
               style={{ fontFamily: "var(--font-inter), sans-serif" }}
               title={t("player.lyrics_offset")}
             >
-              <TimeLine size={12} className={offsetMs !== 0 ? "text-white" : "text-white/70"} />
+              <TimeLine size={14} className={offsetMs !== 0 ? "text-white" : "text-white/75"} />
               <span>{formatOffsetBadge(offsetMs)}</span>
             </button>
 
@@ -182,9 +184,9 @@ export function LyricsProviderIsland() {
               }}
               aria-label={`${t("player.later")} (+0.1s)`}
               title={`${t("player.later")} (+0.1s)`}
-              className="w-[22px] h-[26px] rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-all border-none bg-transparent cursor-pointer"
+              className="w-[28px] h-[26px] rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-all border-none bg-transparent cursor-pointer"
             >
-              <AddLine size={12} />
+              <AddLine size={14} />
             </button>
           </>
         )}

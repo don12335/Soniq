@@ -38,6 +38,7 @@ import { buildShareUrl } from "@/shared/utils/share";
 import { useExternalItems } from "@/features/library/hooks";
 import { useCollection } from "../hooks/useCollection";
 import { useIsContentTransparent } from "@/features/settings/store/customizationStore";
+import { isMobileLayout } from "@/shared/platform/layout";
 import {
   useTrackSearch,
   useTrackSearchButtonLabel,
@@ -332,7 +333,7 @@ function CollectionContent() {
         <span className="relative -left-[1.5px] top-[1px]">{t("common.back")}</span>
       </button>
       {/* track search sits centred in the page header */}
-      {data && isReady && (
+      {data && isReady && isMobileLayout() && (
         <div className="absolute top-[12px] left-0 right-0 z-20 flex justify-center pointer-events-none">
           <TrackSearchField
             search={search}
@@ -368,6 +369,9 @@ function CollectionContent() {
                   searchQuery={search.query}
                   onSearchQuery={search.setQuery}
                   searchPlaceholder={t(isAlbum ? "track_search.placeholder_album" : "track_search.placeholder_playlist")}
+                  searchFocusToken={search.focusToken}
+                  searchMatchCount={search.matches?.length ?? null}
+                  searchTotalCount={data.tracks.length}
                 />
               )}
               <div className="flex min-h-0 flex-1 flex-row mobile:flex-col mobile:px-[16px]">

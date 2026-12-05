@@ -38,6 +38,7 @@ import type { Track } from "@/shared/types";
 import { useTranslation } from "@/languages";
 import { api } from "@/shared/api";
 import { useIsContentTransparent } from "@/features/settings/store/customizationStore";
+import { isMobileLayout } from "@/shared/platform/layout";
 import {
   useTrackSearch,
   useTrackSearchButtonLabel,
@@ -509,7 +510,7 @@ function LibraryPlaylistContent() {
         <span className="relative -left-[1.5px] top-[1px]">{t("common.back")}</span>
       </button>
       {/* track search sits centred in the page header */}
-      {viewData && isReady && (
+      {viewData && isReady && isMobileLayout() && (
         <div className="absolute top-[12px] left-0 right-0 z-20 flex justify-center pointer-events-none">
           <TrackSearchField
             search={search}
@@ -542,6 +543,9 @@ function LibraryPlaylistContent() {
                   searchQuery={search.query}
                   onSearchQuery={search.setQuery}
                   searchPlaceholder={t("track_search.placeholder_playlist")}
+                  searchFocusToken={search.focusToken}
+                  searchMatchCount={search.matches?.length ?? null}
+                  searchTotalCount={currentTracks.length}
                   extra={
                     !isLikesMode && decodedId ? (
                       <button
