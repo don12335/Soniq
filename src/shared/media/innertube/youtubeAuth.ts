@@ -9,6 +9,7 @@ import { log } from "@/shared/utils/logger";
  */
 
 const STORAGE_KEY = "soniq_youtube_oauth_v1";
+const PENDING_KEY = "soniq_youtube_oauth_pending_v1";
 const CODE_URL = "https://www.youtube.com/o/oauth2/device/code";
 const TOKEN_URL = "https://www.youtube.com/o/oauth2/token";
 const REVOKE_URL = "https://www.youtube.com/o/oauth2/revoke";
@@ -199,6 +200,37 @@ function wait(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+function stringField(source: Record<string, unknown>, ...keys: string[]): string | undefined {
+  for (const key of keys) {
+    const value = source[key];
+    if (typeof value === "string" && value) return value;
+  }
+  return undefined;
+}
+
+function numberField(source: Record<string, unknown>, ...keys: string[]): number | undefined {
+  for (const key of keys) {
+    const value = source[key];
+    const parsed = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return undefined;
+}
+
+function readBody(text: string): Record<string, unknown> | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    // A form body is what the token endpoint sends when it is not speaking JSON.
+    const params = new URLSearchParams(trimmed);
+    if (!params.has("access_token") && !params.has("error")) return null;
+    return Object.fromEntries(params.entries());
+  }
+}
+
 async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T | null> {
   let response: Response;
   try {
@@ -214,77 +246,247 @@ async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Pr
     }
     return null;
   }
-  // Pending and denied both come back as 400 with a JSON error, so the status
-  // alone says nothing. A body that is not JSON is a real failure.
-  return (await response.json().catch(() => null)) as T | null;
+  const parsed = readBody(await response.text().catch(() => ""));
+  return parsed as T | null;
 }
 
-export async function signInToYoutube({ onPrompt, signal }: SignInHandlers): Promise<void> {
-  const device = await postJson<DeviceCodeResponse>(
-    CODE_URL,
-    {
-      client_id: TV_CLIENT.client_id,
-      scope: "http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content",
-      device_id: crypto.randomUUID(),
-      device_model: "ytlr::",
-    },
-    signal,
-  );
-  if (!device?.device_code || !device.user_code || !device.verification_url) {
-    throw new YoutubeSignInError("unavailable");
+interface PendingGrant {
+  deviceCode: string;
+  userCode: string;
+  verificationUrl: string;
+  /** Epoch ms. */
+  expiresAt: number;
+  intervalMs: number;
+}
+
+export interface YoutubeSignInState {
+  running: boolean;
+  prompt: DeviceCodePrompt | null;
+  failure: YoutubeSignInFailure | null;
+}
+
+const signInListeners = new Set<() => void>();
+let signInState: YoutubeSignInState = { running: false, prompt: null, failure: null };
+let signInTask: Promise<void> | null = null;
+let signInAbort: AbortController | null = null;
+
+function publishSignIn(next: YoutubeSignInState): void {
+  if (
+    next.running === signInState.running &&
+    next.prompt === signInState.prompt &&
+    next.failure === signInState.failure
+  ) {
+    return;
+  }
+  signInState = next;
+  signInListeners.forEach((listener) => listener());
+}
+
+export function subscribeToYoutubeSignIn(listener: () => void): () => void {
+  signInListeners.add(listener);
+  return () => signInListeners.delete(listener);
+}
+
+export function getYoutubeSignInState(): YoutubeSignInState {
+  return signInState;
+}
+
+function readPending(): PendingGrant | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PENDING_KEY) ?? "") as Partial<PendingGrant>;
+    if (!parsed.deviceCode || !parsed.userCode || !parsed.verificationUrl || !parsed.expiresAt) return null;
+    if (parsed.expiresAt <= Date.now()) {
+      localStorage.removeItem(PENDING_KEY);
+      return null;
+    }
+    return {
+      deviceCode: parsed.deviceCode,
+      userCode: parsed.userCode,
+      verificationUrl: parsed.verificationUrl,
+      expiresAt: parsed.expiresAt,
+      intervalMs: Math.max(parsed.intervalMs ?? MIN_POLL_MS, MIN_POLL_MS),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writePending(grant: PendingGrant): void {
+  try {
+    localStorage.setItem(PENDING_KEY, JSON.stringify(grant));
+  } catch {
+    // the in-memory poll still finishes this session
+  }
+}
+
+function clearPending(): void {
+  try {
+    localStorage.removeItem(PENDING_KEY);
+  } catch {
+    // nothing else holds the code
+  }
+}
+
+function promptFrom(grant: PendingGrant): DeviceCodePrompt {
+  return {
+    userCode: grant.userCode,
+    verificationUrl: grant.verificationUrl,
+    expiresInSeconds: Math.max(0, Math.round((grant.expiresAt - Date.now()) / 1000)),
+  };
+}
+
+function acceptToken(body: Record<string, unknown>): TokenResponse {
+  const nested = body.token ?? body.Token;
+  const source =
+    nested && typeof nested === "object" ? (nested as Record<string, unknown>) : body;
+  return {
+    access_token: stringField(source, "access_token", "accessToken"),
+    refresh_token: stringField(source, "refresh_token", "refreshToken"),
+    expires_in: numberField(source, "expires_in", "expiresIn"),
+    error: stringField(body, "error") ?? stringField(source, "error"),
+  };
+}
+
+async function pollGrant(grant: PendingGrant, signal: AbortSignal, onPrompt: SignInHandlers["onPrompt"]): Promise<void> {
+  const prompt = promptFrom(grant);
+  publishSignIn({ running: true, prompt, failure: null });
+  writePending(grant);
+  onPrompt(prompt);
+
+  let intervalMs = grant.intervalMs;
+  try {
+    while (Date.now() < grant.expiresAt) {
+      const body = await postJson<Record<string, unknown>>(
+        TOKEN_URL,
+        {
+          client_id: TV_CLIENT.client_id,
+          client_secret: TV_CLIENT.client_secret,
+          code: grant.deviceCode,
+          grant_type: DEVICE_GRANT,
+        },
+        signal,
+      );
+      // A dropped response is a network hiccup. The approval is still valid,
+      // so losing one poll must not throw the sign-in away.
+      if (!body) {
+        await wait(intervalMs, signal);
+        continue;
+      }
+      const token = acceptToken(body);
+
+      if (token.access_token) {
+        if (!token.refresh_token) throw new YoutubeSignInError("incomplete");
+        clearPending();
+        store({
+          access_token: token.access_token,
+          refresh_token: token.refresh_token,
+          expiry_date: new Date(Date.now() + (token.expires_in ?? 3600) * 1000).toISOString(),
+          client: TV_CLIENT,
+        });
+        publishSignIn({ running: false, prompt: null, failure: null });
+        log("green", "youtube", "signed in to YouTube Music");
+        return;
+      }
+
+      if (token.error === "slow_down") intervalMs += MIN_POLL_MS;
+      if (token.error === "authorization_pending" || token.error === "slow_down") {
+        await wait(intervalMs, signal);
+        continue;
+      }
+      if (token.error === "access_denied") throw new YoutubeSignInError("denied");
+      if (token.error === "expired_token") throw new YoutubeSignInError("expired");
+      throw new YoutubeSignInError("unavailable");
+    }
+    throw new YoutubeSignInError("expired");
+  } catch (error) {
+    clearPending();
+    if (signal.aborted || (error instanceof DOMException && error.name === "AbortError")) {
+      publishSignIn({ running: false, prompt: null, failure: null });
+      throw error;
+    }
+    const failure = error instanceof YoutubeSignInError ? error.failure : "unavailable";
+    publishSignIn({ running: false, prompt: null, failure });
+    throw error instanceof YoutubeSignInError ? error : new YoutubeSignInError("unavailable");
+  }
+}
+
+function track(task: Promise<void>, controller: AbortController): Promise<void> {
+  signInAbort = controller;
+  signInTask = task.finally(() => {
+    if (signInAbort === controller) signInAbort = null;
+    signInTask = null;
+  });
+  return signInTask;
+}
+
+function beginPolling(grant: PendingGrant, onPrompt: SignInHandlers["onPrompt"]): Promise<void> {
+  if (signInTask) return signInTask;
+  const controller = new AbortController();
+  return track(pollGrant(grant, controller.signal, onPrompt), controller);
+}
+
+export async function signInToYoutube({ onPrompt }: SignInHandlers): Promise<void> {
+  if (signInTask) {
+    if (signInState.prompt) onPrompt(signInState.prompt);
+    return signInTask;
   }
 
-  onPrompt({
-    userCode: device.user_code,
-    verificationUrl: device.verification_url,
-    expiresInSeconds: device.expires_in ?? 1800,
-  });
-
-  const deadline = Date.now() + (device.expires_in ?? 1800) * 1000;
-  let intervalMs = Math.max((device.interval ?? 5) * 1000, MIN_POLL_MS);
-
-  while (Date.now() < deadline) {
-    const token = await postJson<TokenResponse>(
-      TOKEN_URL,
+  const controller = new AbortController();
+  publishSignIn({ running: true, prompt: null, failure: null });
+  const task = (async () => {
+    const device = await postJson<DeviceCodeResponse>(
+      CODE_URL,
       {
         client_id: TV_CLIENT.client_id,
-        client_secret: TV_CLIENT.client_secret,
-        code: device.device_code,
-        grant_type: DEVICE_GRANT,
+        scope: "http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content",
+        device_id: crypto.randomUUID(),
+        device_model: "ytlr::",
       },
-      signal,
+      controller.signal,
     );
-
-    if (token?.access_token) {
-      if (!token.refresh_token) throw new YoutubeSignInError("incomplete");
-      store({
-        access_token: token.access_token,
-        refresh_token: token.refresh_token,
-        expiry_date: new Date(Date.now() + (token.expires_in ?? 3600) * 1000).toISOString(),
-        client: TV_CLIENT,
-      });
-      log("green", "youtube", "signed in to YouTube Music");
-      return;
+    if (!device?.device_code || !device.user_code || !device.verification_url) {
+      throw new YoutubeSignInError("unavailable");
     }
-
-    if (token?.error === "authorization_pending") {
-      await wait(intervalMs, signal);
-      continue;
+    await pollGrant(
+      {
+        deviceCode: device.device_code,
+        userCode: device.user_code,
+        verificationUrl: device.verification_url,
+        expiresAt: Date.now() + (device.expires_in ?? 1800) * 1000,
+        intervalMs: Math.max((device.interval ?? 5) * 1000, MIN_POLL_MS),
+      },
+      controller.signal,
+      onPrompt,
+    );
+  })().catch((error) => {
+    if (controller.signal.aborted) {
+      publishSignIn({ running: false, prompt: null, failure: null });
+      throw error;
     }
-    if (token?.error === "slow_down") {
-      intervalMs += MIN_POLL_MS;
-      await wait(intervalMs, signal);
-      continue;
-    }
-    if (token?.error === "access_denied") throw new YoutubeSignInError("denied");
-    if (token?.error === "expired_token") throw new YoutubeSignInError("expired");
-    throw new YoutubeSignInError("unavailable");
-  }
+    if (error instanceof YoutubeSignInError && signInState.failure === error.failure) throw error;
+    const failure = error instanceof YoutubeSignInError ? error.failure : "unavailable";
+    publishSignIn({ running: false, prompt: null, failure });
+    throw error instanceof YoutubeSignInError ? error : new YoutubeSignInError("unavailable");
+  });
+  return track(task, controller);
+}
 
-  throw new YoutubeSignInError("expired");
+/** Continues a sign-in that was still waiting when the window was closed or reloaded. */
+export function resumePendingYoutubeSignIn(): void {
+  if (signInTask || isSignedInToYoutube()) return;
+  const pending = readPending();
+  if (!pending) return;
+  void beginPolling(pending, () => undefined).catch(() => undefined);
+}
+
+export function cancelYoutubeSignIn(): void {
+  signInAbort?.abort();
 }
 
 export async function signOutOfYoutube(): Promise<void> {
+  cancelYoutubeSignIn();
+  clearPending();
   const current = credentials;
   store(null);
   if (!current) return;
@@ -294,3 +496,5 @@ export async function signOutOfYoutube(): Promise<void> {
     // the local session is already gone; a failed revoke only leaves it live on Google's side
   }
 }
+
+resumePendingYoutubeSignIn();
