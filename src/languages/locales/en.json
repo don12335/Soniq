@@ -748,6 +748,8 @@
       "save_email": "Save email",
       "email_saved": "Email saved but not verified.",
       "guest": "Guest mode. Sign in to sync across devices.",
+    "signed_out_title": "Not signed in",
+    "signed_in": "Signed in",
       "create": "Create number account",
       "login_placeholder": "Enter your 24-digit account number",
       "login": "Sign in"
@@ -1102,6 +1104,8 @@
   },
   "youtube": {
     "title": "YouTube Music account",
+    "signed_out_title": "Not signed in",
+    "signed_out_description": "Sign in to play account-only tracks and sync listening history and likes.",
     "description": "Sign in to use your own recommendations, library and listening history, and to play tracks that need an account.",
     "sign_in": "Sign in",
     "sign_out": "Sign out",

@@ -42,6 +42,7 @@ import {
   useModalStore,
 } from "@/features/library";
 import { AccountModal, SettingsModal } from "@/features/settings";
+import { YoutubeSignInNotice } from "@/features/settings/ui/YoutubeSignInNotice";
 import { UpdateModal, UpdateToastBridge } from "@/features/updater";
 
 
@@ -711,6 +712,7 @@ export default function AppFrame({ children }: AppFrameProps) {
       <ImportReviewModal />
       <SettingsModal />
       <AccountModal />
+      <YoutubeSignInNotice />
       <UpdateModal />
       <UpdateToastBridge />
       {!isFullscreenPlayer && (

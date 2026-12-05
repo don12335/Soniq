@@ -16,7 +16,7 @@ export default function AccountModal() {
     <Dialog
       open={open}
       onOpenChange={(next) => (!next ? close() : undefined)}
-      maxWidth={520}
+      maxWidth={560}
       className="p-0 max-h-[86vh] !bg-bg-elevated !border-0"
     >
       <div className="flex items-center justify-between gap-[16px] px-[22px] pt-[18px] pb-[12px] shrink-0">

@@ -2,10 +2,12 @@ import { selectEffectiveBackground, selectBlockConfig } from "@/features/setting
 import { memo, useSyncExternalStore } from "react";
 import AppImage from "@/features/covers/ui/AppImage";
 import { Link, useLocation } from "react-router-dom";
-import { HeartFill, TimeFill, User3Fill } from "@mingcute/react";
+import { User3Fill } from "@mingcute/react";
 import { sidebarNavItems } from "../data/navigation";
 // Soniq has a single black-and-white mark, so the old colour variants are gone
 import logo from "@/assets/soniq-mark.png";
+import likesCover from "@/assets/likes-cover.svg";
+import historyCover from "@/assets/history-cover.svg";
 import { useTranslation } from "@/languages";
 import { useTheme } from "next-themes";
 import { useModalStore } from "@/features/library";
@@ -228,22 +230,22 @@ function Sidebar({ searchOpen, onSearchToggle }: SidebarProps) {
             <Link
               to="/library/playlist?id=likes"
               aria-current={pathname.startsWith("/library/playlist") && selectedPlaylist === "likes" ? "page" : undefined}
-              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[10px] bg-gradient-to-br from-rose-400/80 to-indigo-500/70 text-white ${
+              className={`block h-[40px] w-[40px] overflow-hidden rounded-[10px] ${
                 selectedPlaylist === "likes" ? "ring-2 ring-white" : ""
               }`}
             >
-              <HeartFill size={18} />
+              <img src={likesCover} alt="" draggable={false} className="h-full w-full object-cover" />
             </Link>
           </Tooltip>
           <Tooltip content={t("library.history")} side="right" sideOffset={12}>
             <Link
               to="/history"
               aria-current={pathname === "/history" ? "page" : undefined}
-              className={`flex h-[36px] w-[36px] items-center justify-center rounded-[10px] bg-white/10 text-text-primary ${
+              className={`block h-[40px] w-[40px] overflow-hidden rounded-[10px] ${
                 pathname === "/history" ? "ring-2 ring-white" : ""
               }`}
             >
-              <TimeFill size={18} />
+              <img src={historyCover} alt="" draggable={false} className="h-full w-full object-cover" />
             </Link>
           </Tooltip>
           {pinnedPlaylists.map((playlist) => (
