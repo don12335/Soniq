@@ -78,6 +78,8 @@
     "download": "下載",
     "more": "更多",
     "rename": "重新命名",
+    "pin_playlist": "釘選到左側",
+    "unpin_playlist": "取消釘選",
     "edit_description": "編輯描述",
     "add_description": "新增描述",
     "import_sources_hint": "貼上來自 YouTube、SoundCloud、Spotify、Deezer 或 Apple Music 的連結",

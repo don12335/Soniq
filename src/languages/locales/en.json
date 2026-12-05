@@ -78,6 +78,8 @@
     "download": "Download",
     "more": "More",
     "rename": "Rename",
+    "pin_playlist": "Pin to sidebar",
+    "unpin_playlist": "Unpin from sidebar",
     "edit_description": "Edit description",
     "add_description": "Add description",
     "import_sources_hint": "Paste a link from YouTube, SoundCloud, Spotify, Deezer or Apple Music",

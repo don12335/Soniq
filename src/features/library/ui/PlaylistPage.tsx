@@ -1,9 +1,10 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useCallback, useEffect, useMemo, useRef, useState, memo, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, memo, Suspense, useSyncExternalStore } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import PlaylistPageSkeleton from "./PlaylistPageSkeleton";
 import { useToast, ReorderDropPlaceholder, FloatingDragCard, EntitySidebar, SIDEBAR_TITLE_CLASS, SIDEBAR_SUBTITLE_CLASS } from "@/shared/ui";
 import { MediaBanner } from "./MediaBanner";
+import { getPinnedPlaylistIds, subscribePinnedPlaylists, togglePinnedPlaylist } from "../store/pinnedPlaylists";
 import {
   AddLine,
   PlayFill,
@@ -15,6 +16,7 @@ import {
   CheckLine,
   ArrowLeftLine,
   ShareForwardLine,
+  PinLine,
   Search2Line,
 } from "@mingcute/react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -113,6 +115,8 @@ function LibraryPlaylistContent() {
   const id = searchParams.get("id");
   const isLikesMode = id === "likes";
   const decodedId = id ? decodeURIComponent(id) : null;
+  const pinned = useSyncExternalStore(subscribePinnedPlaylists, getPinnedPlaylistIds, getPinnedPlaylistIds);
+  const playlistPinned = Boolean(decodedId && !isLikesMode && pinned.includes(decodedId));
   const scrollRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
   const hasCustomBg = useIsContentTransparent();
@@ -538,6 +542,22 @@ function LibraryPlaylistContent() {
                   searchQuery={search.query}
                   onSearchQuery={search.setQuery}
                   searchPlaceholder={t("track_search.placeholder_playlist")}
+                  extra={
+                    !isLikesMode && decodedId ? (
+                      <button
+                        type="button"
+                        onClick={() => togglePinnedPlaylist(decodedId)}
+                        className={`inline-flex h-[32px] items-center gap-[6px] rounded-full border px-[12px] text-[13px] cursor-pointer ${
+                          playlistPinned
+                            ? "border-text-primary text-text-primary"
+                            : "border-border-primary/60 text-text-secondary"
+                        }`}
+                      >
+                        <PinLine size={14} />
+                        {playlistPinned ? t("common.unpin_playlist") : t("common.pin_playlist")}
+                      </button>
+                    ) : undefined
+                  }
                 />
               )}
               <div className="flex min-h-0 flex-1 flex-row mobile:flex-col mobile:px-[16px]">
@@ -806,6 +826,14 @@ function LibraryPlaylistContent() {
                               </Button>
                             }
                             items={[
+                              {
+                                id: "pin",
+                                icon: <PinLine size={15} />,
+                                label: playlistPinned ? t("common.unpin_playlist") : t("common.pin_playlist"),
+                                onClick: () => {
+                                  if (decodedId) togglePinnedPlaylist(decodedId);
+                                },
+                              },
                               {
                                 id: "rename",
                                 icon: <LuPencil size={15} />,
