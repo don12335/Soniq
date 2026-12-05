@@ -416,7 +416,66 @@ function MiniPlayer({
   const activeToggleClass = "!bg-[#dfdfe1] dark:!bg-[#292929] !text-text-primary";
 
   const iconButtonClass =
-    "inline-flex h-[30px] w-[30px] items-center justify-center rounded-md text-text-secondary transition-colors duration-150 hover:bg-black/[0.05] dark:hover:bg-white/[0.09] hover:text-text-primary active:scale-[0.96] border-none bg-transparent cursor-pointer";
+    "inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-md text-text-secondary transition-colors duration-150 hover:bg-black/[0.05] dark:hover:bg-white/[0.09] hover:text-text-primary active:scale-[0.96] border-none bg-transparent cursor-pointer";
+
+  const transportRow = (
+    <div className="flex h-[36px] items-center justify-center gap-[4px]">
+      <button
+        type="button"
+        aria-label="Shuffle"
+        title={player.shuffle ? t("player.shuffle_on") : t("player.shuffle_off")}
+        className={`${iconButtonClass} ${player.shuffle ? activeToggleClass : "text-text-secondary"}`}
+        onClick={() => playerEngine.setShuffle(!player.shuffle)}
+      >
+        <Shuffle size={16} weight="Outline" />
+      </button>
+      <button
+        type="button"
+        aria-label="Previous track"
+        className={`${iconButtonClass} text-text-secondary hover:text-text-primary`}
+        onClick={() => {
+          void playerEngine.skipPrevious();
+        }}
+      >
+        <SkipPrevious size={18} weight="Bold" />
+      </button>
+      <button
+        type="button"
+        aria-label={isPlaying ? "Pause" : "Play"}
+        className="inline-flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-full bg-btn-primary-bg text-btn-primary-text transition-all duration-150 ease-out hover:scale-105 active:scale-[0.96] border-none cursor-pointer"
+        onClick={() => {
+          void playerEngine.togglePlayPause();
+        }}
+      >
+        <span className="relative flex h-[16px] w-[16px] items-center justify-center">
+          <span className={`absolute inset-0 flex items-center justify-center ${isLoading ? "opacity-0" : ""} ${isPlaying ? "" : "translate-x-[0.5px]"}`}>
+            <PlayerMorphIcon icon={isPlaying ? ICON_PAUSE : ICON_PLAY} size={16} />
+          </span>
+        </span>
+      </button>
+      <button
+        type="button"
+        aria-label="Next track"
+        className={`${iconButtonClass} text-text-secondary hover:text-text-primary`}
+        onClick={() => {
+          void playerEngine.skipNext();
+        }}
+      >
+        <SkipNext size={18} weight="Bold" />
+      </button>
+      <button
+        type="button"
+        aria-label={repeatLabel}
+        title={repeatLabel}
+        className={`${iconButtonClass} ${player.repeat !== "off" ? activeToggleClass : "text-text-secondary"}`}
+        onClick={() =>
+          playerEngine.setRepeat(nextRepeatMode(player.repeat, isRadioContext(player.playbackContext)))
+        }
+      >
+        {repeatIcon}
+      </button>
+    </div>
+  );
 
   const clearVolumeHoverTimer = useCallback(() => {
     if (volumeHoverCloseTimerRef.current) {
@@ -626,7 +685,7 @@ function MiniPlayer({
 
       <div
         className={`relative w-full overflow-hidden cursor-pointer ${
-          embedded ? "h-[78px]" : "h-[64px]"
+          embedded ? "h-[72px]" : "h-[64px]"
         } ${
           usesRoundedStyle
             ? `rounded-full border-[0.5px] border-border-tertiary ${
@@ -723,11 +782,13 @@ function MiniPlayer({
         <div
           className={`relative grid h-full pointer-events-none ${
             embedded
-              ? "grid-cols-[250px_minmax(0,1fr)_380px]"
+              ? "grid-cols-[minmax(0,280px)_minmax(240px,1fr)_auto] grid-rows-[40px_22px] content-center items-center px-[16px]"
               : "grid-cols-[286px_minmax(0,1fr)]"
           } ${!usesRoundedStyle && !embedded ? "pb-[4px]" : ""}`}
         >
-          <div className="flex h-full items-center gap-[16px] px-[18px] pt-[1px] pointer-events-none cursor-default">
+          <div className={`flex min-w-0 items-center gap-[12px] pointer-events-none cursor-default ${
+            embedded ? "col-start-1 row-start-1 self-center" : "h-full px-[18px] pt-[1px]"
+          }`}>
             <div
               role="button"
               tabIndex={0}
@@ -808,9 +869,35 @@ function MiniPlayer({
             </button>
           </div>
 
+          {embedded && (
+            <>
+              <div className="col-start-2 row-start-1 flex items-center justify-center pointer-events-auto prevent-seek">
+                {transportRow}
+              </div>
+              <div className="col-start-2 row-start-2 flex min-w-0 items-center gap-[8px] px-[8px] pointer-events-auto prevent-seek">
+                <span className="w-[36px] shrink-0 text-right text-[11px] leading-none tabular-nums text-text-tertiary">
+                  {formatPlaybackTime(player.positionMs)}
+                </span>
+                <TimelineSlider
+                  positionMs={player.positionMs}
+                  durationMs={durationMs}
+                  onSeek={(pos) => playerEngine.seek(pos)}
+                  size="xs"
+                  fillColor={accentColorSolid || undefined}
+                  fillClassName={!accentColorSolid ? (isLight ? "bg-text-primary" : "bg-white") : undefined}
+                  trackBg={isLight ? "rgba(0, 0, 0, 0.08)" : "rgba(255, 255, 255, 0.16)"}
+                  className="!h-[14px] min-w-0 flex-1"
+                />
+                <span className="w-[36px] shrink-0 text-[11px] leading-none tabular-nums text-text-tertiary">
+                  {formatPlaybackTime(durationMs)}
+                </span>
+              </div>
+            </>
+          )}
+
           <div
-            className={`flex h-full items-center pl-[10px] pr-[18px] pointer-events-none ${
-              embedded ? "col-start-3" : ""
+            className={`flex items-center pointer-events-none ${
+              embedded ? "col-start-3 row-start-1 self-center gap-[8px] pl-[12px]" : "h-full pl-[10px] pr-[18px]"
             }`}
           >
             <div
@@ -871,7 +958,7 @@ function MiniPlayer({
                   setSpeedOpen(false);
                   onQueueOpenChange?.(false);
                   handleToggleMute();
-                  setVolumeOpen(true);
+                  if (!embedded) setVolumeOpen(true);
                 }}
                 style={{ cursor: "pointer" }}
               >
@@ -920,7 +1007,7 @@ function MiniPlayer({
             </div>
             {embedded && (
               <div
-                className="ml-[10px] w-[108px] pointer-events-auto prevent-seek"
+                className="flex h-[36px] w-[96px] items-center pointer-events-auto prevent-seek"
                 onPointerDown={(e) => e.stopPropagation()}
               >
                 <VolumePicker showIcon={false} size="sm" className="w-full" />
@@ -929,98 +1016,16 @@ function MiniPlayer({
           </div>
         </div>
 
-        <div
-          className={`pointer-events-none absolute flex items-center justify-center ${
-            embedded ? "inset-y-0 left-[250px] right-[380px]" : "inset-0"
-          }`}
-        >
+        {!embedded && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <div
-            className={`pointer-events-auto flex prevent-seek cursor-default ${
-              embedded ? "w-full max-w-[520px] flex-col items-stretch gap-[6px] px-[8px]" : "items-center gap-[6px]"
-            }`}
+            className="pointer-events-auto flex items-center prevent-seek cursor-default"
             onPointerDown={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-center gap-[6px]">
-            <button
-              type="button"
-              aria-label="Shuffle"
-              title={player.shuffle ? t("player.shuffle_on") : t("player.shuffle_off")}
-              className={`${iconButtonClass} ${player.shuffle ? activeToggleClass : "text-text-secondary"}`}
-              onClick={() => playerEngine.setShuffle(!player.shuffle)}
-            >
-              <Shuffle size={16} weight="Outline" />
-            </button>
-            <button
-              type="button"
-              aria-label="Previous track"
-              className={`${iconButtonClass} text-text-secondary hover:text-text-primary`}
-              onClick={() => {
-                void playerEngine.skipPrevious();
-              }}
-            >
-              <SkipPrevious size={18} weight="Bold" />
-            </button>
-            <button
-              type="button"
-              aria-label={isPlaying ? "Pause" : "Play"}
-              className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-full bg-btn-primary-bg text-btn-primary-text transition-all duration-150 ease-out hover:scale-105 active:scale-[0.96] border-none cursor-pointer shadow-sm"
-              onClick={() => {
-                void playerEngine.togglePlayPause();
-              }}
-            >
-              <span className="relative flex h-[16px] w-[16px] items-center justify-center">
-                <span className={`absolute inset-0 flex items-center justify-center ${isLoading ? "opacity-0" : ""} ${isPlaying ? "" : "translate-x-[0.5px]"}`}>
-                  <PlayerMorphIcon
-                    icon={isPlaying ? ICON_PAUSE : ICON_PLAY}
-                    size={16}
-                  />
-                </span>
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-label="Next track"
-              className={`${iconButtonClass} text-text-secondary hover:text-text-primary`}
-              onClick={() => {
-                void playerEngine.skipNext();
-              }}
-            >
-              <SkipNext size={18} weight="Bold" />
-            </button>
-            <button
-              type="button"
-              aria-label={repeatLabel}
-              title={repeatLabel}
-              className={`${iconButtonClass} ${player.repeat !== "off" ? activeToggleClass : "text-text-secondary"}`}
-              onClick={() =>
-                playerEngine.setRepeat(nextRepeatMode(player.repeat, isRadioContext(player.playbackContext)))
-              }
-            >
-              {repeatIcon}
-            </button>
-            </div>
-            {embedded && (
-              <div className="flex w-full items-center gap-[8px]">
-                <span className="w-[34px] shrink-0 text-right text-[11px] tabular-nums text-text-tertiary">
-                  {formatPlaybackTime(player.positionMs)}
-                </span>
-                <TimelineSlider
-                  positionMs={player.positionMs}
-                  durationMs={durationMs}
-                  onSeek={(pos) => playerEngine.seek(pos)}
-                  size="xs"
-                  fillColor={accentColorSolid || undefined}
-                  fillClassName={!accentColorSolid ? (isLight ? "bg-text-primary" : "bg-white") : undefined}
-                  trackBg={isLight ? "rgba(0, 0, 0, 0.08)" : "rgba(255, 255, 255, 0.16)"}
-                  className="!h-[16px] min-w-0 flex-1"
-                />
-                <span className="w-[34px] shrink-0 text-[11px] tabular-nums text-text-tertiary">
-                  {formatPlaybackTime(durationMs)}
-                </span>
-              </div>
-            )}
+            {transportRow}
           </div>
         </div>
+        )}
       </div>
     </div>
   );
