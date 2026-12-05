@@ -1112,7 +1112,7 @@
     "mirror_uploading": "Checking the YouTube Music account…",
     "mirror_progress": "Adding listening history to YouTube Music ({done}/{total})…",
     "mirror_done": "Listening history and likes are synced with YouTube Music. Playlists cannot be created with this sign-in.",
-    "mirror_error": "YouTube Music did not accept the update. It will try again next time you open Soniq.",
+    "mirror_error": "Could not reach YouTube Music. What was already added stays, and the rest is tried again next time you open Soniq.",
     "sign_in_failed": "Sign-in failed",
     "errors": {
       "expired": "The code expired. Try again.",
