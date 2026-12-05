@@ -16,6 +16,7 @@ import {
   CreatePlaylistModal,
 } from "@/features/library";
 import { setThemeStatusBarTone } from "@/shared/platform/native/statusBarTone";
+import { YoutubeSignInNotice } from "@/features/settings/ui/YoutubeSignInNotice";
 import { useTouchScrollClickGuard } from "@/shared/hooks/useTouchScrollClickGuard";
 import MobileTabBar from "./navigation/MobileTabBar";
 import MobileMiniPlayer from "./player/MobileMiniPlayer";
@@ -27,6 +28,7 @@ const LibraryPage = lazy(() => import("@/features/library/ui/LibraryPage"));
 const PlaylistPage = lazy(() => import("@/features/library/ui/PlaylistPage"));
 const ArtistPage = lazy(() => import("@/features/artist/ui/ArtistPage"));
 const CollectionPage = lazy(() => import("@/features/collection/ui/CollectionPage"));
+const HistoryPage = lazy(() => import("@/features/library/ui/HistoryPage"));
 
 // /player is a sheet on phones, not a page
 function OpenNowPlaying() {
@@ -48,6 +50,7 @@ function MobileRoutes() {
         <Route path="/library/playlist" element={<PlaylistPage />} />
         <Route path="/artist" element={<ArtistPage />} />
         <Route path="/collection" element={<CollectionPage />} />
+        <Route path="/history" element={<HistoryPage />} />
         <Route path="/settings" element={<MobileSettingsPage />} />
         <Route path="/settings/:tab" element={<MobileSettingsTabPage />} />
         <Route path="/player" element={<OpenNowPlaying />} />
@@ -165,6 +168,7 @@ export default function MobileShell() {
       <ImportLikesModal />
       <CreatePlaylistModal />
       <ImportReviewModal />
+      <YoutubeSignInNotice />
     </div>
   );
 }

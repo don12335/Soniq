@@ -76,6 +76,8 @@ export class OverlayManager {
     this.preloadPath = preloadPath;
     this.rendererDist = rendererDist;
     this.loadPersistedSettings();
+    this.enabled = false;
+    this.autoShowOnMinimize = false;
     this.registerIpcHandlers();
   }
 
@@ -210,24 +212,7 @@ export class OverlayManager {
     }
 
     this.unregisterShortcut();
-
-    if (this.shortcutsPaused || !this.enabled || !this.shortcut) return;
-
-    try {
-      const ok = globalShortcut.register(this.shortcut, () => {
-        if (!this.isAuthenticated || !this.enabled) return;
-        this.toggleOverlay();
-      });
-      if (ok) {
-        this.currentRegisteredShortcut = this.shortcut;
-      } else {
-        console.warn("[overlay] Failed to register global shortcut:", this.shortcut);
-      }
-    } catch (e) {
-      console.error("[overlay] Error registering global shortcut:", e);
-    }
-
-    // Ensure like shortcut is also active
+    if (this.shortcutsPaused) return;
     this.registerLikeShortcut();
   }
 
@@ -385,56 +370,12 @@ export class OverlayManager {
   }
 
   public showOverlay() {
-    if (!this.isAuthenticated || !this.enabled) return;
-
-    if (this.closeTimeout) {
-      clearTimeout(this.closeTimeout);
-      this.closeTimeout = null;
-    }
-
-    if (this.overlayWindow && !this.overlayWindow.isDestroyed()) {
-      const bounds = this.getWindowBounds();
-      const currentBounds = this.overlayWindow.getBounds();
-      if (
-        currentBounds.x !== bounds.x ||
-        currentBounds.y !== bounds.y ||
-        currentBounds.width !== bounds.width ||
-        currentBounds.height !== bounds.height
-      ) {
-        this.overlayWindow.setBounds(bounds);
-      }
-      if (this.latestState) {
-        this.overlayWindow.webContents.send("overlay:state", this.latestState);
-      }
-      this.overlayWindow.webContents.send("overlay:visibility", true);
-      if (!this.overlayWindow.isVisible()) {
-        this.overlayWindow.showInactive();
-      }
-      this.applyAlwaysOnTop();
-      return;
-    }
-    this.createOverlayWindow();
+    this.closeOverlay();
   }
 
   public toggleOverlay(): boolean {
-    if (!this.isAuthenticated || !this.enabled) {
-      this.closeOverlay();
-      return false;
-    }
-
-    this.wasAutoOpened = false;
-    if (this.overlayWindow && !this.overlayWindow.isDestroyed()) {
-      if (this.overlayWindow.isVisible() && !this.closeTimeout) {
-        this.closeOverlay();
-        return false;
-      } else {
-        this.showOverlay();
-        return true;
-      }
-    }
-
-    this.createOverlayWindow();
-    return true;
+    this.closeOverlay();
+    return false;
   }
 
   public closeOverlay() {
@@ -627,13 +568,9 @@ export class OverlayManager {
       if (!settings || typeof settings !== "object") return;
 
       if (typeof settings.enabled === "boolean") {
-        this.enabled = settings.enabled;
-        if (!this.enabled) {
-          this.closeOverlay();
-          this.unregisterShortcut();
-        } else {
-          this.registerShortcut();
-        }
+        this.enabled = false;
+        this.autoShowOnMinimize = false;
+        this.closeOverlay();
       }
 
       let shouldAnimate = false;
@@ -668,7 +605,7 @@ export class OverlayManager {
       }
 
       if (typeof settings.autoShowOnMinimize === "boolean") {
-        this.autoShowOnMinimize = settings.autoShowOnMinimize;
+        this.autoShowOnMinimize = false;
       }
 
       if (typeof settings.alwaysOnTop === "boolean") {

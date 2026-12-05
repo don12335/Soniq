@@ -8,7 +8,6 @@ import {
   VolumeSmall,
   VolumeCross,
   MusicNote,
-  Widget5,
   MaximizeSquare,
 } from "@solar-icons/react";
 import {
@@ -506,18 +505,6 @@ export function ShortcutsTab({ searchQuery: externalQuery }: { searchQuery?: str
       },
 
       // Global Actions
-      {
-        id: "global-toggleOverlay",
-        scope: "global",
-        title: globalLabels.toggleOverlay.title,
-        desc: globalLabels.toggleOverlay.desc,
-        icon: Widget5,
-        value: global.toggleOverlay,
-        defaultValue: DEFAULT_SHORTCUTS.global.toggleOverlay,
-        onChange: (val) => setGlobalShortcut("toggleOverlay", val),
-        onReset: () => resetShortcut("global", "toggleOverlay"),
-        validateCandidate: validateGlobalCandidate("toggleOverlay"),
-      },
       {
         id: "global-quickLikeSong",
         scope: "global",

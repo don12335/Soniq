@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AddLine, CloseCircleFill, More2Line, PlayFill, Search2Line } from "@mingcute/react";
+import { AddLine, BookmarkFill, BookmarkLine, CloseCircleFill, More2Line, PlayFill, Search2Line } from "@mingcute/react";
 import { LuShuffle } from "react-icons/lu";
 import CoverImage from "@/features/covers/ui/CoverImage";
 import Button from "@/shared/ui/Button";
@@ -25,6 +25,9 @@ export function MediaBanner({
   searchMatchCount = null,
   searchTotalCount,
   menuItems = [],
+  onSave,
+  saved = false,
+  saveLabel,
 }: {
   coverUrl?: string;
   title: string;
@@ -42,6 +45,9 @@ export function MediaBanner({
   searchMatchCount?: number | null;
   searchTotalCount?: number;
   menuItems?: DropdownMenuItem[];
+  onSave?: () => void;
+  saved?: boolean;
+  saveLabel?: string;
 }) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -130,6 +136,17 @@ export function MediaBanner({
                 </kbd>
               ) : null}
             </label>
+          )}
+          {onSave && (
+            <button
+              type="button"
+              aria-label={saveLabel}
+              title={saveLabel}
+              onClick={onSave}
+              className="box-border inline-flex h-[36px] min-h-[36px] max-h-[36px] w-[36px] items-center justify-center rounded-full border-0 bg-text-primary/[0.07] text-text-secondary hover:bg-text-primary/10 hover:text-text-primary cursor-pointer"
+            >
+              {saved ? <BookmarkFill size={18} /> : <BookmarkLine size={18} />}
+            </button>
           )}
           <DropdownMenu
             align="end"

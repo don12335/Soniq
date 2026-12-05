@@ -34,6 +34,7 @@ import {
   type MainNetResult,
 } from "./netdiag.js";
 import { TouchBarManager } from "./touchbar.js";
+import { ThumbarController } from "./thumbar.js";
 import { OverlayManager } from "./overlay.js";
 import { BundleManager } from "./bundle-manager.js";
 import { createBundleErrorStamp } from "./bundle-stamp.js";
@@ -71,6 +72,7 @@ process.env.VITE_PUBLIC = process.env.VITE_DEV_SERVER_URL
 
 let mainWindow: BrowserWindow | null = null;
 let touchBarManager: TouchBarManager | null = null;
+let thumbar: ThumbarController | null = null;
 let overlayManager: OverlayManager | null = null;
 // Renderer bundle updates remain disabled; full application updates use Soniq releases.
 // Never use the upstream Liner update feed for this derivative build.
@@ -206,6 +208,7 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: false,
+      spellcheck: false,
       devTools: true,
       backgroundThrottling: false, // keeps audio timer and playback ticks running when app is in background or another workspace
       webSecurity: false,
@@ -233,11 +236,15 @@ function createWindow() {
   });
   mainWindow.on("restore", () => {
     broadcastWindowState();
+    thumbar?.refresh();
     if (!mainWindow || mainWindow.isDestroyed()) return;
     mainWindow.webContents.send("window:restored");
   });
   mainWindow.on("hide", broadcastWindowState);
-  mainWindow.on("show", broadcastWindowState);
+  mainWindow.on("show", () => {
+    broadcastWindowState();
+    thumbar?.refresh();
+  });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https:") || url.startsWith("http:")) {
@@ -408,10 +415,21 @@ if (!gotTheLock) {
     touchBarManager.registerShortcut();
 
     const updateSleepBlocker = createSleepBlocker(powerSaveBlocker);
-    ipcMain.on("touchbar:update-state", (_event, state: { status: string }) => {
+    thumbar = new ThumbarController(
+      () => mainWindow,
+      (type) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send("touchbar:action", { type });
+        }
+      },
+    );
+    ipcMain.on("touchbar:update-state", (_event, state: { status: string; track?: unknown }) => {
       updateSleepBlocker(state.status);
+      thumbar?.update(state);
     });
 
+    // The floating overlay window stays closed. The manager only keeps the
+    // global like shortcut and its IPC channel.
     overlayManager = new OverlayManager(
       path.join(__dirname, "preload.cjs"),
       RENDERER_DIST,

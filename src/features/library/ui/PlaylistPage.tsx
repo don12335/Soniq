@@ -558,7 +558,7 @@ function LibraryPlaylistContent() {
                   searchMatchCount={search.matches?.length ?? null}
                   searchTotalCount={currentTracks.length}
                   menuItems={
-                    !isLikesMode && decodedId
+                    !isMobileLayout() && !isLikesMode && decodedId
                       ? [
                           {
                             id: "pin",
@@ -837,14 +837,18 @@ function LibraryPlaylistContent() {
                               </Button>
                             }
                             items={[
-                              {
-                                id: "pin",
-                                icon: <PinLine size={15} />,
-                                label: playlistPinned ? t("common.unpin_playlist") : t("common.pin_playlist"),
-                                onClick: () => {
-                                  if (decodedId) togglePinnedPlaylist(decodedId);
-                                },
-                              },
+                              ...(!isMobileLayout()
+                                ? [
+                                    {
+                                      id: "pin",
+                                      icon: <PinLine size={15} />,
+                                      label: playlistPinned ? t("common.unpin_playlist") : t("common.pin_playlist"),
+                                      onClick: () => {
+                                        if (decodedId) togglePinnedPlaylist(decodedId);
+                                      },
+                                    },
+                                  ]
+                                : []),
                               {
                                 id: "rename",
                                 icon: <LuPencil size={15} />,
