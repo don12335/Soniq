@@ -11,6 +11,8 @@ export interface WindowControlsProps {
   isFullscreen?: boolean;
   /** corner: pinned to the window. inline: sits in a parent row, used by the player title bar. */
   placement?: "corner" | "inline";
+  /** buttons only, so they can live inside the player title pill */
+  bare?: boolean;
 }
 
 export default function WindowControls({
@@ -19,6 +21,7 @@ export default function WindowControls({
   style,
   isFullscreen = false,
   placement = "corner",
+  bare = false,
 }: WindowControlsProps) {
   const { t } = useTranslation();
   const [isWindowFullScreen, setIsWindowFullScreen] = useState(false);
@@ -77,14 +80,18 @@ export default function WindowControls({
       <div
         data-no-window-drag
         data-no-tooltip="true"
-        className={`flex items-center h-[32px] min-h-[32px] max-h-[32px] box-border px-[3px] gap-[2px] rounded-lg pointer-events-auto transition-colors ${
-          isFullscreen
-            ? "apple-glass-pill-dark text-white"
-            : isGlass
-              ? "apple-glass-pill text-text-primary"
-              : isDarkMode
-                ? "bg-black/50 text-white backdrop-blur-xl"
-                : "bg-bg-panel/90 text-text-primary backdrop-blur-xl"
+        className={`flex items-center pointer-events-auto transition-colors ${
+          bare
+            ? "h-[28px] gap-[6px] text-white"
+            : `h-[32px] min-h-[32px] max-h-[32px] box-border px-[3px] gap-[2px] rounded-lg ${
+                isFullscreen
+                  ? "apple-glass-pill-dark text-white"
+                  : isGlass
+                    ? "apple-glass-pill text-text-primary"
+                    : isDarkMode
+                      ? "bg-black/50 text-white backdrop-blur-xl"
+                      : "bg-bg-panel/90 text-text-primary backdrop-blur-xl"
+              }`
         }`}
       >
         <button
