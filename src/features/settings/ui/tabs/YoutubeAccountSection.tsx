@@ -6,6 +6,7 @@ import {
   signInToYoutube,
   signOutOfYoutube,
   subscribeToYoutubeAuth,
+  YoutubeSignInError,
   type DeviceCodePrompt,
 } from "@/shared/media/innertube/youtubeAuth";
 
@@ -43,13 +44,19 @@ export default function YoutubeAccountSection() {
       setPrompt(null);
     } catch (error) {
       if (controller.signal.aborted) return;
-      setMessage(error instanceof Error ? error.message : String(error));
+      setMessage(
+        error instanceof YoutubeSignInError
+          ? t(`youtube.errors.${error.failure}`)
+          : error instanceof Error
+            ? error.message
+            : String(error),
+      );
       setPrompt(null);
     } finally {
       if (abortRef.current === controller) abortRef.current = null;
       setBusy(false);
     }
-  }, []);
+  }, [t]);
 
   return (
     <section className="rounded-2xl border border-border-primary/60 bg-bg-panel p-[16px] text-text-primary dark:border-transparent dark:bg-white/[0.035]">

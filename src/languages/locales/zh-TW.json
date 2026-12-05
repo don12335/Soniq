@@ -1110,6 +1110,12 @@
     "open_page": "開啟頁面",
     "signed_in": "已登入 YouTube Music",
     "sign_in_failed": "登入失敗",
+    "errors": {
+      "expired": "登入代碼已過期，請再試一次",
+      "denied": "授權被拒絕",
+      "incomplete": "YouTube 沒有回傳完整的登入憑證",
+      "unavailable": "目前無法連上 YouTube 的登入服務"
+    },
     "sync_library": "同步喜歡與播放清單",
     "sync_library_hint": "讀取你的 YouTube Music 媒體庫，並把喜歡同步回去",
     "sync_history": "回傳聆聽紀錄",
