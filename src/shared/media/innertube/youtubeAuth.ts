@@ -9,9 +9,24 @@ import { log } from "@/shared/utils/logger";
  */
 
 const STORAGE_KEY = "soniq_youtube_oauth_v1";
+const CODE_URL = "https://www.youtube.com/o/oauth2/device/code";
 const TOKEN_URL = "https://www.youtube.com/o/oauth2/token";
 const REVOKE_URL = "https://www.youtube.com/o/oauth2/revoke";
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
+const DEVICE_GRANT = "http://oauth.net/grant_type/device/1.0";
+const MIN_POLL_MS = 5_000;
+
+/**
+ * The OAuth client embedded in youtube.com/tv. Signing in used to scrape that
+ * page for it, but the page only contains the script when the request claims to
+ * be a TV (Cobalt), and a renderer is not allowed to set that User-Agent. The
+ * scrape then fails with "Could not obtain script URL" on every platform.
+ * This is the same client the page would have returned.
+ */
+const TV_CLIENT: YoutubeOAuthClient = {
+  client_id: "861556708454-d6dlm3lh05idd8npek18k6be8ba3oc68.apps.googleusercontent.com",
+  client_secret: "SboVhoG9s0rNafixCSGGKXAT",
+};
 
 export interface YoutubeOAuthClient {
   client_id: string;
@@ -132,52 +147,141 @@ export function invalidateYoutubeAccessToken(): void {
   store({ ...credentials, expiry_date: new Date(0).toISOString() });
 }
 
+export type YoutubeSignInFailure = "expired" | "denied" | "incomplete" | "unavailable";
+
+export class YoutubeSignInError extends Error {
+  readonly failure: YoutubeSignInFailure;
+
+  constructor(failure: YoutubeSignInFailure) {
+    super(failure);
+    this.name = "YoutubeSignInError";
+    this.failure = failure;
+  }
+}
+
 export interface SignInHandlers {
   onPrompt: (prompt: DeviceCodePrompt) => void;
   signal?: AbortSignal;
 }
 
+interface DeviceCodeResponse {
+  device_code?: string;
+  user_code?: string;
+  verification_url?: string;
+  expires_in?: number;
+  interval?: number;
+  error?: string;
+}
+
+interface TokenResponse {
+  access_token?: string;
+  refresh_token?: string;
+  expires_in?: number;
+  error?: string;
+}
+
+function abortError(): DOMException {
+  return new DOMException("Aborted", "AbortError");
+}
+
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(abortError());
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortError());
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T | null> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) {
+      throw error;
+    }
+    return null;
+  }
+  // Pending and denied both come back as 400 with a JSON error, so the status
+  // alone says nothing. A body that is not JSON is a real failure.
+  return (await response.json().catch(() => null)) as T | null;
+}
+
 export async function signInToYoutube({ onPrompt, signal }: SignInHandlers): Promise<void> {
-  // Imported here so the OAuth client only loads when someone signs in.
-  const { Innertube } = await import("youtubei.js/web");
-  const innertube = await Innertube.create({
-    retrieve_player: false,
-    generate_session_locally: true,
-    enable_session_cache: false,
-    fetch: (input, init) => fetch(input, init),
-  });
-
-  innertube.session.on("auth-pending", (data) => {
-    onPrompt({
-      userCode: data.user_code,
-      verificationUrl: data.verification_url,
-      expiresInSeconds: data.expires_in,
-    });
-  });
-
-  const aborted = new Promise<never>((_, reject) => {
-    if (!signal) return;
-    if (signal.aborted) reject(new DOMException("Aborted", "AbortError"));
-    signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), {
-      once: true,
-    });
-  });
-
-  await Promise.race([innertube.session.signIn(), ...(signal ? [aborted] : [])]);
-
-  const tokens = innertube.session.oauth.oauth2_tokens;
-  const client = innertube.session.oauth.client_id;
-  if (!tokens?.access_token || !tokens.refresh_token || !client) {
-    throw new Error("YouTube returned an incomplete token pair.");
+  const device = await postJson<DeviceCodeResponse>(
+    CODE_URL,
+    {
+      client_id: TV_CLIENT.client_id,
+      scope: "http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content",
+      device_id: crypto.randomUUID(),
+      device_model: "ytlr::",
+    },
+    signal,
+  );
+  if (!device?.device_code || !device.user_code || !device.verification_url) {
+    throw new YoutubeSignInError("unavailable");
   }
 
-  store({
-    access_token: tokens.access_token,
-    refresh_token: tokens.refresh_token,
-    expiry_date: tokens.expiry_date,
-    client,
+  onPrompt({
+    userCode: device.user_code,
+    verificationUrl: device.verification_url,
+    expiresInSeconds: device.expires_in ?? 1800,
   });
-  log("green", "youtube", "signed in to YouTube Music");
+
+  const deadline = Date.now() + (device.expires_in ?? 1800) * 1000;
+  let intervalMs = Math.max((device.interval ?? 5) * 1000, MIN_POLL_MS);
+
+  while (Date.now() < deadline) {
+    const token = await postJson<TokenResponse>(
+      TOKEN_URL,
+      {
+        client_id: TV_CLIENT.client_id,
+        client_secret: TV_CLIENT.client_secret,
+        code: device.device_code,
+        grant_type: DEVICE_GRANT,
+      },
+      signal,
+    );
+
+    if (token?.access_token) {
+      if (!token.refresh_token) throw new YoutubeSignInError("incomplete");
+      store({
+        access_token: token.access_token,
+        refresh_token: token.refresh_token,
+        expiry_date: new Date(Date.now() + (token.expires_in ?? 3600) * 1000).toISOString(),
+        client: TV_CLIENT,
+      });
+      log("green", "youtube", "signed in to YouTube Music");
+      return;
+    }
+
+    if (token?.error === "authorization_pending") {
+      await wait(intervalMs, signal);
+      continue;
+    }
+    if (token?.error === "slow_down") {
+      intervalMs += MIN_POLL_MS;
+      await wait(intervalMs, signal);
+      continue;
+    }
+    if (token?.error === "access_denied") throw new YoutubeSignInError("denied");
+    if (token?.error === "expired_token") throw new YoutubeSignInError("expired");
+    throw new YoutubeSignInError("unavailable");
+  }
+
+  throw new YoutubeSignInError("expired");
 }
 
 export async function signOutOfYoutube(): Promise<void> {

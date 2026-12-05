@@ -1109,6 +1109,12 @@
     "open_page": "Open page",
     "signed_in": "Signed in to YouTube Music",
     "sign_in_failed": "Sign-in failed",
+    "errors": {
+      "expired": "The code expired. Try again.",
+      "denied": "Access was denied.",
+      "incomplete": "YouTube returned an incomplete sign-in.",
+      "unavailable": "YouTube's sign-in service could not be reached."
+    },
     "sync_library": "Sync likes and playlists",
     "sync_library_hint": "Read your YouTube Music library and send likes back to it",
     "sync_history": "Send listening history",
