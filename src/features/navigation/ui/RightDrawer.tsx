@@ -840,24 +840,19 @@ function RightDrawer({ activeTab, onTabChange, onClose }: RightDrawerProps) {
             </button>
           </div>
         </div>
+        {activeTab === "queue" && player.queue.length > 0 && (
+          <div className="px-[16px] pb-[12px]">
+            <button
+              type="button"
+              onClick={openSaveQueue}
+              className="flex h-[36px] w-full items-center justify-center rounded-[10px] border-0 bg-white text-[13px] font-[600] text-black cursor-pointer"
+              style={{ fontFamily: "var(--font-inter), sans-serif", color: "#000000", background: "#ffffff" }}
+            >
+              {t("player.save_queue")}
+            </button>
+          </div>
+        )}
       </div>
-
-      {activeTab === "queue" && player.queue.length > 0 && (
-        <div className="px-[16px] pb-[10px]">
-          <button
-            type="button"
-            onClick={openSaveQueue}
-            className={`flex h-[32px] w-full items-center justify-center rounded-lg border-0 text-[13px] font-[500] cursor-pointer ${
-              hasCustomBg
-                ? "apple-glass-pill"
-                : "bg-bg-elevated text-text-primary hover:bg-border-alpha-14"
-            }`}
-            style={{ fontFamily: "var(--font-inter), sans-serif" }}
-          >
-            {t("player.save_queue")}
-          </button>
-        </div>
-      )}
 
       <div className="flex-1 overflow-hidden relative z-10">
         {activeTab === "queue" && (
