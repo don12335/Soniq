@@ -394,6 +394,9 @@
     "back": "返回",
     "tracks": "首歌曲",
     "queue_saved": "已儲存播放佇列",
+    "save_queue": "存成播放清單",
+    "save_queue_name": "播放清單名稱",
+    "save_queue_failed": "無法把播放序列存成播放清單",
     "instrumental": "♪ 純音樂",
     "no_lyrics_found": "這首歌目前還沒有歌詞。",
     "close_fullscreen": "關閉全螢幕",
@@ -1098,8 +1101,8 @@
     "expand": "放大影片",
     "collapse": "縮小影片",
     "close": "隱藏影片",
-    "setting": "音樂影片",
-    "setting_hint": "歌曲有影片版時，在角落顯示影片預覽"
+    "setting": "左下角影片",
+    "setting_hint": "有影片的歌曲會在左下角顯示預覽。關掉就只播放聲音。"
   },
   "youtube": {
     "title": "YouTube Music 帳號",

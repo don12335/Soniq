@@ -29,12 +29,12 @@ export interface VideoStore {
   reset: () => void;
 }
 
-const VIDEO_SESSION_STORAGE_KEY = "soniq_video_v1";
+const VIDEO_SESSION_STORAGE_KEY = "soniq_video_v2";
 
 export const useVideoStore = create<VideoStore>()(
   persist(
     (set, get) => ({
-      enabled: true,
+      enabled: false,
       expanded: false,
       dismissedTrackId: null,
       status: "idle",

@@ -10,6 +10,10 @@ import { useListReorder } from "@/shared/hooks";
 import { FiMusic } from "react-icons/fi";
 import { ArrowLeftLine } from "@mingcute/react";
 import { useTheme } from "next-themes";
+import Button from "@/shared/ui/Button";
+import Dialog from "@/shared/ui/Dialog";
+import TextInput from "@/shared/ui/TextInput";
+import { saveQueueAsPlaylist } from "@/features/player/lib/saveQueuePlaylist";
 import {
   useIsContentTransparent,
   useCustomizationStore,
@@ -235,6 +239,29 @@ function RightDrawer({ activeTab, onTabChange, onClose }: RightDrawerProps) {
   );
   const [isQueueScrolled, setIsQueueScrolled] = useState(false);
   const [isLyricsScrolled, setIsLyricsScrolled] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveTitle, setSaveTitle] = useState("");
+  const [savingQueue, setSavingQueue] = useState(false);
+
+  const openSaveQueue = () => {
+    setSaveTitle(t("player.queue"));
+    setSaveOpen(true);
+  };
+
+  const confirmSaveQueue = async () => {
+    const title = saveTitle.trim();
+    if (!title || savingQueue || player.queue.length === 0) return;
+    setSavingQueue(true);
+    try {
+      const savedTitle = await saveQueueAsPlaylist(title, player.queue);
+      setSaveOpen(false);
+      toast(t("player.queue_saved"), "checkmark", { description: savedTitle });
+    } catch {
+      toast(t("player.save_queue_failed"), "error");
+    } finally {
+      setSavingQueue(false);
+    }
+  };
   const isScrolled = activeTab === "queue" ? isQueueScrolled : isLyricsScrolled;
 
   useEffect(() => {
@@ -815,6 +842,22 @@ function RightDrawer({ activeTab, onTabChange, onClose }: RightDrawerProps) {
         </div>
       </div>
 
+      {activeTab === "queue" && player.queue.length > 0 && (
+        <div className="px-[16px] pb-[10px]">
+          <button
+            type="button"
+            onClick={openSaveQueue}
+            className={`h-[32px] w-full rounded-lg border-0 text-[13px] font-[500] cursor-pointer ${
+              hasCustomBg
+                ? "apple-glass-pill text-text-primary"
+                : "bg-bg-elevated text-text-primary hover:bg-border-alpha-14"
+            }`}
+          >
+            {t("player.save_queue")}
+          </button>
+        </div>
+      )}
+
       <div className="flex-1 overflow-hidden relative z-10">
         {activeTab === "queue" && (
           <div
@@ -1140,6 +1183,33 @@ function RightDrawer({ activeTab, onTabChange, onClose }: RightDrawerProps) {
           </div>
         ))}
       </div>
+      <Dialog open={saveOpen} onOpenChange={setSaveOpen} maxWidth={360}>
+        <form
+          className="flex flex-col gap-[14px] px-[20px] pb-[16px]"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void confirmSaveQueue();
+          }}
+        >
+          <h2 className="m-0 text-[18px] font-[500] text-text-primary">{t("player.save_queue")}</h2>
+          <TextInput
+            value={saveTitle}
+            maxLength={20}
+            autoFocus
+            aria-label={t("player.save_queue_name")}
+            placeholder={t("player.save_queue_name")}
+            onChange={(event) => setSaveTitle(event.target.value)}
+          />
+          <div className="flex justify-end gap-[8px]">
+            <Button type="button" variant="outline" onClick={() => setSaveOpen(false)}>
+              {t("common.cancel") || "Cancel"}
+            </Button>
+            <Button type="submit" variant="primary" disabled={!saveTitle.trim() || savingQueue}>
+              {t("player.save") || t("common.save") || "Save"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </div>
   );
 }

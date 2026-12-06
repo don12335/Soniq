@@ -394,6 +394,9 @@
     "back": "Back",
     "tracks": "tracks",
     "queue_saved": "Queue saved",
+    "save_queue": "Save as playlist",
+    "save_queue_name": "Playlist name",
+    "save_queue_failed": "Could not save the queue as a playlist",
     "instrumental": "♪ instrumental",
     "no_lyrics_found": "Looks like we don't have lyrics for this one yet.",
     "close_fullscreen": "Close fullscreen",
@@ -1098,8 +1101,8 @@
     "expand": "Expand video",
     "collapse": "Shrink video",
     "close": "Hide video",
-    "setting": "Music videos",
-    "setting_hint": "Show the picture in a corner preview when a track is a music video"
+    "setting": "Corner video",
+    "setting_hint": "Show a preview in the bottom-left corner when a track has a video. Turn this off to keep audio only."
   },
   "youtube": {
     "title": "YouTube Music account",
