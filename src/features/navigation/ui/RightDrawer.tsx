@@ -847,11 +847,12 @@ function RightDrawer({ activeTab, onTabChange, onClose }: RightDrawerProps) {
           <button
             type="button"
             onClick={openSaveQueue}
-            className={`h-[32px] w-full rounded-lg border-0 text-[13px] font-[500] cursor-pointer ${
+            className={`flex h-[32px] w-full items-center justify-center rounded-lg border-0 text-[13px] font-[500] cursor-pointer ${
               hasCustomBg
-                ? "apple-glass-pill text-text-primary"
+                ? "apple-glass-pill"
                 : "bg-bg-elevated text-text-primary hover:bg-border-alpha-14"
             }`}
+            style={{ fontFamily: "var(--font-inter), sans-serif" }}
           >
             {t("player.save_queue")}
           </button>
