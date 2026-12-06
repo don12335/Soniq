@@ -35,6 +35,12 @@ import {
 } from "./netdiag.js";
 import { TouchBarManager } from "./touchbar.js";
 import { ThumbarController } from "./thumbar.js";
+import {
+  AppUpdateUnavailable,
+  clearCachedInstallers,
+  downloadAppUpdate,
+  launchWindowsAppUpdate,
+} from "./appAsarUpdate.js";
 import { OverlayManager } from "./overlay.js";
 import { BundleManager } from "./bundle-manager.js";
 import { createBundleErrorStamp } from "./bundle-stamp.js";
@@ -1247,14 +1253,28 @@ if (!gotTheLock) {
       };
     });
 
-    // updater config: production GitHub releases, progress-only install after a downloaded update
+    // updater config: production GitHub releases. Routine updates download the
+    // app package only. The full NSIS setup remains the fallback when Electron
+    // itself changed or the package was not published.
     autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = true;
     autoUpdater.allowPrerelease = false;
     autoUpdater.allowDowngrade = false;
     let downloadingUpdate = false;
+    let availableUpdateVersion: string | null = null;
+    let stagedAppUpdate: string | null = null;
+    const updateDir = path.join(app.getPath("userData"), "updates");
+
+    if (app.isPackaged && process.env.LOCALAPPDATA) {
+      try {
+        clearCachedInstallers(process.env.LOCALAPPDATA);
+      } catch (err) {
+        console.warn("[updater] could not remove cached installers:", err);
+      }
+    }
 
     autoUpdater.on("update-available", (info) => {
+      availableUpdateVersion = info.version;
       mainWindow?.webContents.send("updater:update-available", {
         version: info.version,
         releaseDate: info.releaseDate,
@@ -1308,6 +1328,37 @@ if (!gotTheLock) {
       if (!app.isPackaged) {
         return { success: false, error: "Updater is disabled in dev mode" };
       }
+      const version = availableUpdateVersion;
+      if (version && process.platform === "win32") {
+        try {
+          downloadingUpdate = true;
+          stagedAppUpdate = await downloadAppUpdate({
+            version,
+            electronVersion: process.versions.electron,
+            directory: updateDir,
+            onProgress: (transferred, total) => {
+              const percent = total > 0 ? Math.round((transferred / total) * 1000) / 10 : 0;
+              mainWindow?.webContents.send("updater:download-progress", {
+                percent,
+                transferred,
+                total,
+                bytesPerSecond: 0,
+              });
+            },
+          });
+          downloadingUpdate = false;
+          mainWindow?.webContents.send("updater:update-downloaded", { version });
+          return { success: true };
+        } catch (err: unknown) {
+          downloadingUpdate = false;
+          stagedAppUpdate = null;
+          if (!(err instanceof AppUpdateUnavailable)) {
+            const message = err instanceof Error ? err.message : "Failed to download update";
+            return { success: false, error: message };
+          }
+          console.warn("[updater] app package unavailable, downloading the installer:", err.message);
+        }
+      }
       try {
         downloadingUpdate = true;
         await autoUpdater.downloadUpdate();
@@ -1320,6 +1371,18 @@ if (!gotTheLock) {
 
     ipcMain.handle("updater:quit-and-install", () => {
       if (!app.isPackaged) return false;
+      if (stagedAppUpdate) {
+        const zipPath = stagedAppUpdate;
+        setImmediate(() => {
+          launchWindowsAppUpdate({
+            zipPath,
+            resourcesDir: process.resourcesPath,
+            exePath: process.execPath,
+          });
+          app.quit();
+        });
+        return true;
+      }
       setImmediate(() => {
         // not silent: installer shows only its progress page on updates (see scripts/installer.nsh)
         autoUpdater.quitAndInstall(false, true);
