@@ -39,6 +39,7 @@ jobs:
           }
           if (!(Select-String -LiteralPath release/latest.yml -SimpleMatch "Soniq-Setup-$version.exe" -Quiet)) { throw "latest.yml points to the wrong installer" }
           Compress-Archive -Path release/win-unpacked/* -DestinationPath "release/Soniq-Portable-$version.zip"
+          node ./scripts/pack-app-update.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: soniq-windows
@@ -47,6 +48,8 @@ jobs:
             release/Soniq-Setup-*.exe.blockmap
             release/latest.yml
             release/Soniq-Portable-*.zip
+            release/Soniq-App-*.zip
+            release/Soniq-App-*.json
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
@@ -56,5 +59,7 @@ jobs:
             release/Soniq-Setup-*.exe.blockmap
             release/latest.yml
             release/Soniq-Portable-*.zip
+            release/Soniq-App-*.zip
+            release/Soniq-App-*.json
           fail_on_unmatched_files: true
           generate_release_notes: true

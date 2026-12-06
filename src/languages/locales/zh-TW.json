@@ -1080,7 +1080,7 @@
   },
   "updater": {
     "modal_title": "有新的更新",
-    "modal_desc": "Soniq 新版本（v{version}）已可下載。",
+    "modal_desc": "Soniq 新版本（v{version}）已可下載。更新只會下載程式本身，不會再抓整個安裝包。",
     "view_changelog": "更新日誌",
     "skip_button": "略過",
     "update_button": "更新",

@@ -1080,7 +1080,7 @@
   },
   "updater": {
     "modal_title": "New Update Available",
-    "modal_desc": "A new version of Soniq (v{version}) is ready to download.",
+    "modal_desc": "Soniq v{version} is ready. The update downloads the app itself, not the installer.",
     "view_changelog": "Changelog",
     "skip_button": "Skip",
     "update_button": "Update",
