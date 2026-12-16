@@ -25,6 +25,18 @@ export interface ResolvedVideoStream {
 // is nothing to watch, so the preview stays closed for it.
 export const ART_TRACK_VIDEO_TYPE = "MUSIC_VIDEO_TYPE_ATV";
 
+const WATCHABLE_VIDEO_TYPES = new Set([
+  "MUSIC_VIDEO_TYPE_OMV",
+  "MUSIC_VIDEO_TYPE_UGC",
+]);
+
+/** Official and user videos only. Art tracks and still covers stay closed. */
+export function isWatchableMusicVideo(videoType: string | null, formats: VideoFormat[]): boolean {
+  if (videoType === ART_TRACK_VIDEO_TYPE) return false;
+  if (videoType) return WATCHABLE_VIDEO_TYPES.has(videoType);
+  return formats.some((format) => format.fps >= 12);
+}
+
 function toVideoFormat(raw: unknown, hasAudio: boolean): VideoFormat | null {
   const format = asRecord(raw);
   if (!format) return null;
@@ -34,6 +46,7 @@ function toVideoFormat(raw: unknown, hasAudio: boolean): VideoFormat | null {
   const width = Number(format.width);
   const height = Number(format.height);
   if (!Number.isFinite(width) || !Number.isFinite(height) || height <= 0) return null;
+  const rawFps = Number(format.fps);
   return {
     itag,
     url,
@@ -41,7 +54,9 @@ function toVideoFormat(raw: unknown, hasAudio: boolean): VideoFormat | null {
     bitrate: typeof format.bitrate === "number" ? format.bitrate : Number(format.averageBitrate) || 0,
     width,
     height,
-    fps: Number(format.fps) || 30,
+    // A missing fps is a still cover, not a 30fps video. Inventing 30 made
+    // ordinary songs open the corner preview.
+    fps: Number.isFinite(rawFps) && rawFps > 0 ? rawFps : 0,
     hasAudio,
   };
 }

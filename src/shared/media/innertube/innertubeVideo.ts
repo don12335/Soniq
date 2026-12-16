@@ -4,6 +4,7 @@ import { playabilityError } from "./innertubeAudioFormats";
 import {
   ART_TRACK_VIDEO_TYPE,
   extractVideoFormats,
+  isWatchableMusicVideo,
   musicVideoType,
   selectVideoFormat,
   toResolvedVideoStream,
@@ -15,6 +16,7 @@ export type { ResolvedVideoStream } from "./innertubeVideoFormats";
 interface CachedVideo {
   stream: ResolvedVideoStream | null;
   videoType: string | null;
+  watchable: boolean;
   expiresAtMs: number;
 }
 
@@ -52,9 +54,12 @@ function read(videoId: string): CachedVideo | null {
 }
 
 function fromPlayerResponse(response: unknown, maxHeight: number): CachedVideo {
-  const format = selectVideoFormat(extractVideoFormats(response), maxHeight);
+  const formats = extractVideoFormats(response);
+  const videoType = musicVideoType(response);
+  const watchable = isWatchableMusicVideo(videoType, formats);
+  const format = watchable ? selectVideoFormat(formats, maxHeight) : null;
   const stream = format ? toResolvedVideoStream(format) : null;
-  return { stream, videoType: musicVideoType(response), expiresAtMs: cacheExpiry(stream) };
+  return { stream, videoType, watchable: Boolean(stream), expiresAtMs: cacheExpiry(stream) };
 }
 
 /**
@@ -64,7 +69,11 @@ function fromPlayerResponse(response: unknown, maxHeight: number): CachedVideo {
  */
 export function rememberVideoFormats(videoId: string, response: unknown, maxHeight = 720): void {
   const entry = fromPlayerResponse(response, maxHeight);
-  if (!entry.stream && !entry.videoType) return;
+  if (!entry.watchable) {
+    remember(videoId, { ...entry, stream: null, watchable: false });
+    return;
+  }
+  if (!entry.stream) return;
   remember(videoId, entry);
 }
 
@@ -76,8 +85,7 @@ export function resetVideoFormatCache(): void {
 export function peekHasWatchableVideo(videoId: string): boolean | null {
   const entry = read(videoId);
   if (!entry) return null;
-  if (entry.videoType === ART_TRACK_VIDEO_TYPE) return false;
-  return Boolean(entry.stream);
+  return entry.watchable;
 }
 
 export interface ResolveVideoOptions {
@@ -99,11 +107,15 @@ async function resolveWithProfile(
   const unplayable = playabilityError(response);
   if (unplayable) throw new InnertubeError(unplayable, 403);
   const entry = fromPlayerResponse(response, options.maxHeight ?? 720);
-  if (entry.videoType === ART_TRACK_VIDEO_TYPE) {
-    remember(videoId, { ...entry, stream: null });
-    throw new InnertubeError(`${videoId} is an art track, not a video.`, 404);
+  if (!entry.watchable || !entry.stream) {
+    remember(videoId, { ...entry, stream: null, watchable: false });
+    throw new InnertubeError(
+      entry.videoType === ART_TRACK_VIDEO_TYPE
+        ? `${videoId} is an art track, not a video.`
+        : `${videoId} has no watchable video.`,
+      404,
+    );
   }
-  if (!entry.stream) throw new InnertubeError(`${profile.clientName} returned no video formats.`, 502);
   return entry;
 }
 
@@ -112,7 +124,10 @@ export async function resolveDirectVideoStream(
   options: ResolveVideoOptions = {},
 ): Promise<ResolvedVideoStream> {
   const cached = read(videoId);
-  if (cached?.stream) return cached.stream;
+  if (cached) {
+    if (cached.watchable && cached.stream) return cached.stream;
+    throw new InnertubeError(`${videoId} has no watchable video.`, 404);
+  }
 
   const failures: string[] = [];
   for (const profile of options.profiles ?? PLAYBACK_PROFILES) {

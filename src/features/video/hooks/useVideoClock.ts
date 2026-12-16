@@ -18,6 +18,7 @@ export function useVideoClock(videoRef: RefObject<HTMLVideoElement | null>, url:
 
     video.muted = true;
     video.defaultMuted = true;
+    video.disableRemotePlayback = true;
 
     const align = () => {
       if (!Number.isFinite(audio.currentTime)) return;
@@ -31,9 +32,15 @@ export function useVideoClock(videoRef: RefObject<HTMLVideoElement | null>, url:
       align();
       if (audio.paused) {
         if (!video.paused) video.pause();
-      } else if (video.paused) {
-        // A rejected play() only means the picture stays still; the song is unaffected.
-        void video.play().catch(() => undefined);
+        return;
+      }
+      if (video.paused) {
+        const keepAudio = !audio.paused;
+        // A rejected play() only means the picture stays still. If iOS pauses the
+        // song to start the picture, put the song back.
+        void video.play().then(() => {
+          if (keepAudio && audio.paused) void audio.play().catch(() => undefined);
+        }).catch(() => undefined);
       }
     };
 

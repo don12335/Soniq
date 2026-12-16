@@ -207,35 +207,38 @@ export class PlayerRuntime {
       if (Number.isNaN(audioEl.currentTime)) return;
 
       const posMs = Math.round(audioEl.currentTime * 1000);
-      const correctedDurationMs = this.iosCorrectedDurationMs(audioEl);
+      const timeline = this.iosTimeline(audioEl);
+      const correctedDurationMs = timeline?.durationMs ?? null;
       const state = usePlayerStore.getState();
       const crossfadeSeconds = state.crossfadeSeconds;
       const durationMs = correctedDurationMs ?? (Number.isFinite(audioEl.duration) ? audioEl.duration * 1000 : this.currentTrackDurationMs);
+      const shownMs = timeline?.positionMs ?? posMs;
       if (!this.crossfadeRequested && !getSleepTimer().afterTrack && state.status === "playing" && crossfadeSeconds > 0 &&
-          durationMs > crossfadeSeconds * 2_000 && posMs > 0 &&
-          durationMs - posMs <= crossfadeSeconds * 1_000 * Math.max(1, audioEl.playbackRate)) {
+          durationMs > crossfadeSeconds * 2_000 && shownMs > 0 &&
+          durationMs - shownMs <= crossfadeSeconds * 1_000 * Math.max(1, audioEl.playbackRate)) {
         this.crossfadeRequested = true;
         if (this.onCrossfadeRequested?.()) return;
         this.crossfadeRequested = false;
       }
-      if (correctedDurationMs !== null && posMs >= correctedDurationMs + 750) {
-        this.finishTrack(audioEl, "iOS catalog duration reached");
+      if (timeline?.ended) {
+        this.finishTrack(audioEl, "iOS media duration reached");
         return;
       }
       if (usePlayerStore.getState().status === "loading") return;
-      usePlayerStore.getState().setPosition(correctedDurationMs === null ? posMs : Math.min(posMs, correctedDurationMs));
+      usePlayerStore.getState().setPosition(shownMs);
+      this.publishMediaPosition(shownMs, durationMs, audioEl.playbackRate || 1);
     });
 
     audioEl.addEventListener("durationchange", () => {
       if (this.isResetting || audioEl !== this.audio) return;
       if (!this.currentTrackId) return;
-      const correctedDurationMs = this.iosCorrectedDurationMs(audioEl);
-      if (correctedDurationMs !== null) {
+      const timeline = this.iosTimeline(audioEl);
+      if (timeline) {
         if (!this.loggedDurationMismatch) {
-          log("yellow", "audio", `iOS duration mismatch: media ${Math.round(audioEl.duration)}s, catalog ${Math.round(correctedDurationMs / 1000)}s`);
+          log("yellow", "audio", `iOS duration mismatch: media ${Math.round(audioEl.duration)}s, catalog ${Math.round(timeline.durationMs / 1000)}s`);
           this.loggedDurationMismatch = true;
         }
-        usePlayerStore.getState().setDuration(correctedDurationMs);
+        usePlayerStore.getState().setDuration(timeline.durationMs);
         return;
       }
       if (!Number.isFinite(audioEl.duration) || audioEl.duration <= 0) return;
@@ -244,9 +247,9 @@ export class PlayerRuntime {
 
     audioEl.addEventListener("waiting", () => {
       if (this.isResetting || audioEl !== this.audio) return;
-      const correctedDurationMs = this.iosCorrectedDurationMs(audioEl);
-      if (correctedDurationMs !== null && audioEl.currentTime * 1000 >= correctedDurationMs - 500) {
-        this.finishTrack(audioEl, "iOS stream stopped at catalog end");
+      const timeline = this.iosTimeline(audioEl);
+      if (timeline?.ended) {
+        this.finishTrack(audioEl, "iOS stream stopped at media end");
         return;
       }
       log("yellow", "audio", "buffering (waiting)");
@@ -261,7 +264,7 @@ export class PlayerRuntime {
       if (!this.currentTrackId) return;
 
       // Ensure the track truly finished playing (not an empty media load or teardown artefact)
-      const durationMs = this.iosCorrectedDurationMs(audioEl) ?? audioEl.duration * 1000;
+      const durationMs = this.iosTimeline(audioEl)?.durationMs ?? audioEl.duration * 1000;
       const positionMs = audioEl.currentTime * 1000;
       if (Number.isFinite(durationMs) && durationMs > 0 && positionMs >= Math.max(0, durationMs - 1500)) {
         this.finishTrack(audioEl, "ended");
@@ -273,6 +276,7 @@ export class PlayerRuntime {
       log("green", "audio", "playing");
       this.recoveryAttempts = 0;
       this.applyPlaybackRateAndPitch();
+      this.publishPlaybackState("playing");
 
       if (this.stallStartTime !== null) {
         const stallDurationMs = Math.round(performance.now() - this.stallStartTime);
@@ -295,6 +299,7 @@ export class PlayerRuntime {
     audioEl.addEventListener("pause", () => {
       if (this.isResetting || audioEl !== this.audio) return;
       log("cyan", "audio", "paused");
+      this.publishPlaybackState("paused");
       const st = usePlayerStore.getState().status;
       if (st === "playing") {
         usePlayerStore.getState().setStatus("paused");
@@ -357,14 +362,51 @@ export class PlayerRuntime {
     });
   }
 
-  private iosCorrectedDurationMs(audioEl: HTMLAudioElement): number | null {
+  /**
+   * WebKit sometimes reports about twice the song length. Ending when currentTime
+   * hits the catalog length then cuts the song in half. Scale the clock onto the
+   * catalog instead, and finish only at the end of the media.
+   */
+  private iosTimeline(audioEl: HTMLAudioElement): { positionMs: number; durationMs: number; ended: boolean } | null {
     if (!getCapabilities().mediaProxy || this.currentTrackDurationMs <= 0) return null;
     const mediaDurationMs = audioEl.duration * 1000;
-    if (Number.isNaN(mediaDurationMs) || mediaDurationMs <= 0) return null;
-    const excessMs = Math.max(10_000, this.currentTrackDurationMs * 0.2);
-    return !Number.isFinite(mediaDurationMs) || mediaDurationMs > this.currentTrackDurationMs + excessMs
-      ? this.currentTrackDurationMs
-      : null;
+    if (!Number.isFinite(mediaDurationMs) || mediaDurationMs <= 0) return null;
+    const catalogMs = this.currentTrackDurationMs;
+    const excessMs = Math.max(10_000, catalogMs * 0.2);
+    if (mediaDurationMs <= catalogMs + excessMs) return null;
+    const positionMs = Math.min(catalogMs, (audioEl.currentTime * 1000 * catalogMs) / mediaDurationMs);
+    return {
+      positionMs,
+      durationMs: catalogMs,
+      ended: audioEl.currentTime * 1000 >= mediaDurationMs - 750,
+    };
+  }
+
+  private publishPlaybackState(state: "playing" | "paused"): void {
+    const session = navigator.mediaSession;
+    if (!session) return;
+    try {
+      session.playbackState = state;
+    } catch {
+      // ignore
+    }
+  }
+
+  private publishMediaPosition(positionMs: number, durationMs: number, playbackRate: number): void {
+    const session = navigator.mediaSession;
+    if (!session || typeof session.setPositionState !== "function") return;
+    if (!Number.isFinite(positionMs) || !Number.isFinite(durationMs) || durationMs <= 0) return;
+    const duration = durationMs / 1000;
+    const position = Math.min(duration, Math.max(0, positionMs / 1000));
+    try {
+      session.setPositionState({
+        duration,
+        playbackRate: Number.isFinite(playbackRate) && playbackRate > 0 ? playbackRate : 1,
+        position,
+      });
+    } catch {
+      // ignore a position the platform refuses
+    }
   }
 
   private finishTrack(audioEl: HTMLAudioElement, reason: string): void {
