@@ -109,7 +109,7 @@ describe("PlayerRuntime — status must always match the real audio state", () =
 });
 
 describe("PlayerRuntime iOS media duration", () => {
-  it("uses the song length and advances once when WebKit reports twice the playable duration", () => {
+  it("scales a doubled iOS duration onto the song and advances at the end of the media", () => {
     const iosTrack = { ...track, durationMs: 189_000 };
     Object.defineProperty(window, "Capacitor", {
       configurable: true,
@@ -133,7 +133,7 @@ describe("PlayerRuntime iOS media duration", () => {
     runtime.onEnded = onEnded;
     usePlayerStore.setState({ status: "playing", currentTrack: iosTrack, durationMs: iosTrack.durationMs, dispatch });
     Object.defineProperty(audio, "duration", { configurable: true, value: 378 });
-    Object.defineProperty(audio, "currentTime", { configurable: true, value: 189.9 });
+    Object.defineProperty(audio, "currentTime", { configurable: true, value: 189 });
     Object.defineProperty(audio, "paused", { configurable: true, value: false });
     vi.spyOn(audio, "pause").mockImplementation(() => {});
 
@@ -141,6 +141,10 @@ describe("PlayerRuntime iOS media duration", () => {
       audio.dispatchEvent(new Event("durationchange"));
       expect(usePlayerStore.getState().durationMs).toBe(189_000);
       audio.dispatchEvent(new Event("timeupdate"));
+      expect(usePlayerStore.getState().positionMs).toBe(94_500);
+      expect(dispatch).not.toHaveBeenCalled();
+
+      Object.defineProperty(audio, "currentTime", { configurable: true, value: 377.4 });
       audio.dispatchEvent(new Event("timeupdate"));
       expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "SKIP_NEXT", isAutoEnd: true });
       expect(onEnded).toHaveBeenCalledTimes(1);

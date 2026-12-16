@@ -227,6 +227,7 @@ export function VideoStage() {
           muted
           playsInline
           disablePictureInPicture
+          disableRemotePlayback
           draggable={false}
           onClick={handleClick}
           className="h-full w-full object-contain"
