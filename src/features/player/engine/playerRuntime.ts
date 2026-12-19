@@ -814,20 +814,8 @@ export class PlayerRuntime {
         URL.revokeObjectURL(this.activeBlobUrl);
         this.activeBlobUrl = null;
       }
-      // iOS custom-scheme streaming stops after the first buffer, about 50 seconds.
-      // A complete file plays through, and seeking stays inside the blob.
-      let playableBlob = stream.blob ?? null;
-      if (!playableBlob && getCapabilities().mediaProxy) {
-        playableBlob = await this.downloadAudioBlob(stream, controller.signal);
-        if (epoch !== this.loadEpoch || controller.signal.aborted) return;
-        if (playableBlob) {
-          void linerDb.putAudio(track.id, playableBlob, playableBlob.type || "audio/mp4");
-          void linerDb.putTrack(track);
-        }
-      }
-      if (!playableBlob && !stream.url) throw new Error("Playback stream has no audio URL.");
-      const url = playableBlob ? URL.createObjectURL(playableBlob) : toPlayableMediaUrl(stream.url!);
-      if (playableBlob) this.activeBlobUrl = url;
+      const url = stream.blob ? URL.createObjectURL(stream.blob) : toPlayableMediaUrl(stream.url);
+      if (stream.blob) this.activeBlobUrl = url;
       this.audio.src = url;
       this.audio.volume = 0;
       this.audio.load();
@@ -871,7 +859,7 @@ export class PlayerRuntime {
       if (epoch === this.loadEpoch) {
         usePlayerStore.getState().setStatus("playing");
         this.finishTransition(mixing, crossfadeMs);
-        if (!playableBlob) this.cacheAudioInBackground(track, stream, bgCacheController.signal);
+        this.cacheAudioInBackground(track, stream, bgCacheController.signal);
       }
       log(
         "green",
