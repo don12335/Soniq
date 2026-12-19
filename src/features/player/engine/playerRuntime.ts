@@ -37,6 +37,10 @@ export class PlayerRuntime {
   private backgroundCacheAbortController: AbortController | null = null;
   private currentSessionExpiresAt: number | null = null;
   private recoveryAttempts = 0;
+  private pendingSeekUiMs: number | null = null;
+  private pendingSeekMediaSec: number | null = null;
+  private seekHoldTimer: ReturnType<typeof setTimeout> | null = null;
+  private seekReloadUsed = false;
   public onEnded?: () => void;
   public onCrossfadeRequested?: () => boolean;
   public onError?: (info: { trackId: string; message: string }) => void;
@@ -208,6 +212,13 @@ export class PlayerRuntime {
         return;
       }
       if (usePlayerStore.getState().status === "loading") return;
+      if (this.pendingSeekUiMs != null && this.pendingSeekMediaSec != null) {
+        if (Math.abs(audioEl.currentTime - this.pendingSeekMediaSec) > 0.75) {
+          usePlayerStore.getState().setPosition(this.pendingSeekUiMs);
+          return;
+        }
+        this.clearSeekHold();
+      }
       usePlayerStore.getState().setPosition(shownMs);
       this.publishMediaPosition(shownMs, durationMs, audioEl.playbackRate || 1);
     });
@@ -341,6 +352,55 @@ export class PlayerRuntime {
    * hits the catalog length then cuts the song in half. Scale the clock onto the
    * catalog instead, and finish only at the end of the media.
    */
+  private uiPositionToMediaSeconds(positionMs: number): number {
+    const catalogMs = this.currentTrackDurationMs;
+    const mediaDuration = this.audio.duration;
+    if (
+      !getCapabilities().mediaProxy ||
+      catalogMs <= 0 ||
+      !Number.isFinite(mediaDuration) ||
+      mediaDuration <= 0
+    ) {
+      return positionMs / 1000;
+    }
+    const excessMs = Math.max(10_000, catalogMs * 0.2);
+    if (mediaDuration * 1000 <= catalogMs + excessMs) return positionMs / 1000;
+    return (positionMs / catalogMs) * mediaDuration;
+  }
+
+  private clearSeekHold() {
+    this.pendingSeekUiMs = null;
+    this.pendingSeekMediaSec = null;
+    if (this.seekHoldTimer) {
+      clearTimeout(this.seekHoldTimer);
+      this.seekHoldTimer = null;
+    }
+  }
+
+  private holdSeekPosition(positionMs: number) {
+    this.pendingSeekUiMs = positionMs;
+    this.pendingSeekMediaSec = this.uiPositionToMediaSeconds(positionMs);
+    if (this.seekHoldTimer) clearTimeout(this.seekHoldTimer);
+    this.seekHoldTimer = setTimeout(() => {
+      this.seekHoldTimer = null;
+      if (this.pendingSeekMediaSec == null || this.pendingSeekUiMs == null) return;
+      if (Math.abs(this.audio.currentTime - this.pendingSeekMediaSec) <= 0.75) {
+        this.clearSeekHold();
+        this.seekReloadUsed = false;
+        return;
+      }
+      const track = usePlayerStore.getState().currentTrack;
+      const targetMs = this.pendingSeekUiMs;
+      if (getCapabilities().mediaProxy && track && !this.seekReloadUsed) {
+        this.seekReloadUsed = true;
+        this.clearSeekHold();
+        void this.loadAndPlay(track, targetMs);
+        return;
+      }
+      this.clearSeekHold();
+    }, 1200);
+  }
+
   private iosTimeline(audioEl: HTMLAudioElement): { positionMs: number; durationMs: number; ended: boolean } | null {
     if (!getCapabilities().mediaProxy || this.currentTrackDurationMs <= 0) return null;
     const mediaDurationMs = audioEl.duration * 1000;
@@ -573,6 +633,7 @@ export class PlayerRuntime {
     this.isResetting = true;
     this.currentSessionExpiresAt = null;
     try {
+      this.clearSeekHold();
       this.cancelFade();
       this.audio.pause();
       if (this.activeBlobUrl) {
@@ -651,15 +712,16 @@ export class PlayerRuntime {
     this.pendingStartPositionMs = positionMs;
     usePlayerStore.getState().setPosition(positionMs);
     if (this.audio.src && this.audio.src !== window.location.href) {
+      this.holdSeekPosition(positionMs);
       try {
         if (this.audio.readyState >= 1) {
-          this.audio.currentTime = positionMs / 1000;
+          this.audio.currentTime = this.uiPositionToMediaSeconds(positionMs);
         } else {
           this.audio.addEventListener(
             "loadedmetadata",
             () => {
               try {
-                this.audio.currentTime = positionMs / 1000;
+                this.audio.currentTime = this.uiPositionToMediaSeconds(positionMs);
               } catch {}
             },
             { once: true },
@@ -921,8 +983,9 @@ export class PlayerRuntime {
     if (positionMs <= 0) return;
     const apply = () => {
       if (epoch !== this.loadEpoch) return;
+      this.holdSeekPosition(positionMs);
       try {
-        this.audio.currentTime = positionMs / 1000;
+        this.audio.currentTime = this.uiPositionToMediaSeconds(positionMs);
       } catch {
         // Media not seekable yet — ignore
       }
@@ -1014,15 +1077,17 @@ export class PlayerRuntime {
   public seek(positionMs: number) {
     this.stopOutgoingAudio();
     if (!this.audio.src || this.audio.src === window.location.href) return;
+    this.seekReloadUsed = false;
+    this.holdSeekPosition(positionMs);
     try {
       if (this.audio.readyState >= 1) {
-        this.audio.currentTime = positionMs / 1000;
+        this.audio.currentTime = this.uiPositionToMediaSeconds(positionMs);
       } else {
         this.audio.addEventListener(
           "loadedmetadata",
           () => {
             try {
-              this.audio.currentTime = positionMs / 1000;
+              this.audio.currentTime = this.uiPositionToMediaSeconds(positionMs);
             } catch {}
           },
           { once: true },

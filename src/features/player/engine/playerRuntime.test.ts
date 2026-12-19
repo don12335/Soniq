@@ -160,6 +160,45 @@ describe("PlayerRuntime iOS media duration", () => {
   });
 });
 
+describe("PlayerRuntime iOS seek", () => {
+  it("keeps the dragged position while iOS has not moved the audio yet", () => {
+    Object.defineProperty(window, "Capacitor", {
+      configurable: true,
+      value: { isNativePlatform: () => true, getPlatform: () => "ios" },
+    });
+    resetCapabilitiesForTests();
+
+    const runtime = playerRuntime as unknown as {
+      audio: HTMLAudioElement;
+      currentTrackId: string | null;
+      currentTrackDurationMs: number;
+      seek: (positionMs: number) => void;
+    };
+    const audio = runtime.audio;
+    runtime.currentTrackId = track.id;
+    runtime.currentTrackDurationMs = track.durationMs;
+    usePlayerStore.setState({ status: "playing", currentTrack: track, durationMs: track.durationMs, positionMs: 12_000 });
+    Object.defineProperty(audio, "src", { configurable: true, value: "soniq-media://stream" });
+    Object.defineProperty(audio, "readyState", { configurable: true, value: 1 });
+    Object.defineProperty(audio, "duration", { configurable: true, value: 100 });
+    Object.defineProperty(audio, "currentTime", { configurable: true, writable: true, value: 12 });
+
+    try {
+      runtime.seek(48_000);
+      expect(audio.currentTime).toBe(48);
+      Object.defineProperty(audio, "currentTime", { configurable: true, writable: true, value: 12.2 });
+      audio.dispatchEvent(new Event("timeupdate"));
+      expect(usePlayerStore.getState().positionMs).toBe(48_000);
+    } finally {
+      runtime.currentTrackId = null;
+      runtime.currentTrackDurationMs = 0;
+      for (const key of ["src", "readyState", "duration", "currentTime"]) Reflect.deleteProperty(audio, key);
+      Reflect.deleteProperty(window, "Capacitor");
+      resetCapabilitiesForTests();
+    }
+  });
+});
+
 describe("PlayerRuntime crossfade timing", () => {
   it("requests the next song once when the configured overlap begins", () => {
     const runtime = playerRuntime as unknown as {
