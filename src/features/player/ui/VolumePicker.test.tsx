@@ -59,6 +59,23 @@ describe("VolumePicker Component", () => {
     expect(slider?.getAttribute("aria-label")).toBe("Volume");
   });
 
+  it("shows the volume percentage only while the pointer is on the slider", () => {
+    act(() => {
+      root?.render(<VolumePicker showIcon={false} />);
+    });
+
+    expect(container?.textContent).not.toContain("%");
+    const picker = container?.firstElementChild as HTMLElement;
+    act(() => {
+      picker.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    });
+    expect(container?.textContent).toContain("%");
+    act(() => {
+      picker.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+    });
+    expect(container?.textContent).not.toContain("%");
+  });
+
   it("calls onVolumeChange when keyboard navigation is used", () => {
     const handleVolumeChange = vi.fn();
     const setVolumeSpy = vi.spyOn(playerEngine, "setVolume").mockImplementation(() => {});

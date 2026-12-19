@@ -184,6 +184,7 @@ export const VolumePicker = memo(function VolumePicker({
   }[size];
 
   const isActive = isHovered || isDragging;
+  const showPercentage = isHovered || isDragging;
 
   if (isVertical) {
     return (
@@ -193,7 +194,7 @@ export const VolumePicker = memo(function VolumePicker({
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
       >
-        {showValue && (
+        {showPercentage && (
           <span
             className={`w-full text-center text-[10px] font-medium tabular-nums tracking-tight leading-[12px] ${
               !valueClassName ? "text-text-tertiary" : ""
@@ -345,10 +346,10 @@ export const VolumePicker = memo(function VolumePicker({
         </motion.div>
       </div>
 
-      {showValue && (
+      {showPercentage && (
         <span
           className={`w-[32px] shrink-0 text-right text-[12px] font-[500] tabular-nums ${
-            !valueClassName ? "text-text-tertiary group-hover:text-text-secondary" : ""
+            !valueClassName ? "text-text-tertiary" : ""
           } transition-colors ${valueClassName}`}
         >
           {percentage}%
