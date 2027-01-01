@@ -219,10 +219,10 @@ class PlaybackTelemetryTracker {
   private recordPreviewIfReady() {
     if (!this.activeTrackId || this.previewRecorded || this.playedDurationMs < 10_000) return;
     this.previewRecorded = true;
-    this.reportCurrentTrack(false);
+    this.reportCurrentTrack(false, true);
   }
 
-  private reportCurrentTrack(isSkipped: boolean) {
+  private reportCurrentTrack(isSkipped: boolean, interim = false) {
     if (!this.activeTrackId) return;
     const durationMs = this.trackDurationMs > 0 ? this.trackDurationMs : this.playedDurationMs;
     const rawRate = durationMs > 0 ? this.playedDurationMs / durationMs : this.completed ? 1.0 : 0.0;
@@ -238,6 +238,7 @@ class PlaybackTelemetryTracker {
         playbackSessionId: this.playbackSessionId,
         listeningSessionId: this.getOrCreateListeningSession(),
         trackId: this.activeTrackId,
+        ...(interim ? { interim } : {}),
         trackSnapshot: snap ? {
           id: snap.id,
           title: snap.title || "Unknown Track",

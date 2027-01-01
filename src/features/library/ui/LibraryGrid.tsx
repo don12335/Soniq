@@ -78,6 +78,7 @@ function useItemMenuItems(item: LibraryItemViewModel): DropdownMenuItem[] {
         : item.kind === "album"
           ? "album"
           : "playlist";
+    if (item.readOnly) return [];
     const items: DropdownMenuItem[] = [];
     if (!isMobileLayout() && item.kind === "playlist" && item.href.startsWith("/library/playlist")) {
       items.push({
@@ -104,7 +105,7 @@ function useItemMenuItems(item: LibraryItemViewModel): DropdownMenuItem[] {
       },
     });
     return items;
-  }, [item.id, item.title, item.imageUrl, item.subtitle, item.kind, item.isOwned, item.href, pinned, t]);
+  }, [item.id, item.title, item.imageUrl, item.subtitle, item.kind, item.isOwned, item.readOnly, item.href, pinned, t]);
 }
 
 function LibraryItemCard({ item }: { item: LibraryItemViewModel }) {

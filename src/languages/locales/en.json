@@ -1121,7 +1121,7 @@
     "signed_in": "Signed in to YouTube Music",
     "mirror_uploading": "Checking the YouTube Music account…",
     "mirror_progress": "Adding listening history to YouTube Music ({done}/{total})…",
-    "mirror_done": "Listening history and likes are synced with YouTube Music. Playlists cannot be created with this sign-in.",
+    "mirror_done": "Listening history and likes have been sent to YouTube Music.",
     "mirror_error": "Could not reach YouTube Music. What was already added stays, and the rest is tried again next time you open Soniq.",
     "sign_in_failed": "Sign-in failed",
     "errors": {
@@ -1130,6 +1130,10 @@
       "incomplete": "YouTube returned an incomplete sign-in.",
       "unavailable": "YouTube's sign-in service could not be reached."
     },
+    "show_playlists": "Show YouTube Music playlists",
+    "show_playlists_hint": "Once signed in, list your account's playlists in the library to browse and play.",
+    "playlists_error": "Your YouTube Music playlists could not be loaded.",
+    "liked_videos": "Liked videos on YouTube",
     "sync_library": "Sync likes and playlists",
     "sync_library_hint": "Read your YouTube Music library and send likes back to it",
     "sync_history": "Send listening history",

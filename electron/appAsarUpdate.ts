@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import https from "node:https";
 import path from "node:path";
+import { pipeline } from "node:stream/promises";
 import type { IncomingMessage } from "node:http";
 
 const RELEASE_HOST = "github.com";
@@ -68,65 +69,125 @@ export function sha512File(filePath: string): Promise<string> {
   });
 }
 
-export function windowsApplyScript(options: {
-  pid: number;
-  zipPath: string;
+const stagedPath = (resourcesDir: string) => path.join(resourcesDir, "app.asar.next");
+const backupPath = (resourcesDir: string) => path.join(resourcesDir, "app.asar.bak");
+
+// Runs after Soniq exits, because Windows keeps app.asar locked until then.
+// Soniq's own exe runs it in Node mode: it is a GUI program, so unlike cmd.exe
+// and the tools a batch file calls, it never opens a console window.
+export const APPLY_SCRIPT = `"use strict";
+const fs = require("node:fs");
+const { spawn } = require("node:child_process");
+process.noAsar = true;
+const [pid, asar, exe] = process.argv.slice(2);
+const next = asar + ".next";
+const backup = asar + ".bak";
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const isRunning = () => {
+  try {
+    process.kill(Number(pid), 0);
+    return true;
+  } catch (err) {
+    return err.code === "EPERM";
+  }
+};
+// helper processes and virus scanners can hold the file a little longer
+const rename = async (from, to) => {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return fs.renameSync(from, to);
+    } catch (err) {
+      if (err.code === "ENOENT" || attempt >= 40) throw err;
+      await sleep(250);
+    }
+  }
+};
+(async () => {
+  for (let i = 0; i < 120 && isRunning(); i += 1) await sleep(250);
+  try {
+    fs.accessSync(next);
+    fs.rmSync(backup, { force: true });
+    await rename(asar, backup);
+    try {
+      await rename(next, asar);
+    } catch (err) {
+      await rename(backup, asar);
+      throw err;
+    }
+  } finally {
+    const env = { ...process.env };
+    delete env.ELECTRON_RUN_AS_NODE;
+    spawn(exe, [], { detached: true, stdio: "ignore", env }).unref();
+  }
+})();
+`;
+
+/** Starts the swap helper. Quit the app once this resolves. */
+export function launchAppUpdate(options: {
+  directory: string;
   resourcesDir: string;
   exePath: string;
-}): string {
-  if (!Number.isInteger(options.pid) || options.pid <= 0) throw new Error("bad pid");
-  for (const filePath of [options.zipPath, options.resourcesDir, options.exePath]) {
-    if (filePath.includes('"') || filePath.includes("\r") || filePath.includes("\n")) throw new Error("bad path");
-  }
-  const asar = path.win32.join(options.resourcesDir, "app.asar");
-  const unpacked = path.win32.join(options.resourcesDir, "app.asar.unpacked");
-  const stage = path.win32.join(path.win32.dirname(options.zipPath), "apply");
-  return [
-    "@echo off",
-    "setlocal",
-    ":wait",
-    `tasklist /FI "PID eq ${options.pid}" 2>nul | find "${options.pid}" >nul`,
-    "if %errorlevel%==0 (",
-    "  timeout /t 1 /nobreak >nul",
-    "  goto wait",
-    ")",
-    `if exist "${stage}" rmdir /s /q "${stage}"`,
-    `mkdir "${stage}"`,
-    `tar -xf "${options.zipPath}" -C "${stage}"`,
-    `if not exist "${stage}\\app.asar" exit /b 1`,
-    `if exist "${asar}" move /y "${asar}" "${asar}.bak" >nul`,
-    `move /y "${stage}\\app.asar" "${asar}" >nul`,
-    "if errorlevel 1 (",
-    `  if exist "${asar}.bak" move /y "${asar}.bak" "${asar}" >nul`,
-    "  exit /b 1",
-    ")",
-    `if exist "${stage}\\app.asar.unpacked" (`,
-    `  if exist "${unpacked}" rmdir /s /q "${unpacked}"`,
-    `  move "${stage}\\app.asar.unpacked" "${unpacked}" >nul`,
-    ")",
-    `start "" "${options.exePath}"`,
-    "endlocal",
-    "",
-  ].join("\r\n");
+}): Promise<void> {
+  const scriptPath = path.join(options.directory, "apply-update.cjs");
+  fs.mkdirSync(options.directory, { recursive: true });
+  fs.writeFileSync(scriptPath, APPLY_SCRIPT, "utf8");
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      options.exePath,
+      [scriptPath, String(process.pid), path.join(options.resourcesDir, "app.asar"), options.exePath],
+      { detached: true, stdio: "ignore", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } },
+    );
+    child.once("error", reject);
+    child.once("spawn", () => {
+      child.unref();
+      resolve();
+    });
+  });
 }
 
-export function launchWindowsAppUpdate(options: {
-  zipPath: string;
-  resourcesDir: string;
-  exePath: string;
-}): void {
-  const scriptPath = path.join(path.dirname(options.zipPath), "apply-update.cmd");
-  fs.writeFileSync(
-    scriptPath,
-    windowsApplyScript({ pid: process.pid, ...options }),
-    "utf8",
-  );
-  const child = spawn("cmd.exe", ["/d", "/c", scriptPath], {
-    detached: true,
+/** Unpacks the new app.asar next to the current one, so applying it is only a rename. */
+export async function stageAppUpdate(zipPath: string, resourcesDir: string): Promise<void> {
+  const staged = stagedPath(resourcesDir);
+  const tar = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
+  const child = spawn(tar, ["-xOf", zipPath, "app.asar"], {
     windowsHide: true,
-    stdio: "ignore",
+    stdio: ["ignore", "pipe", "ignore"],
   });
-  child.unref();
+  const exited = new Promise<number | null>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", resolve);
+  });
+  try {
+    const [code] = await Promise.all([exited, pipeline(child.stdout, fs.createWriteStream(staged))]);
+    if (code !== 0 || fs.statSync(staged).size === 0) throw new Error("could not unpack the update");
+  } catch (err) {
+    fs.rmSync(staged, { force: true });
+    throw err;
+  }
+  fs.rmSync(zipPath, { force: true });
+}
+
+/** Removes downloads and the previous app.asar once the app has started again. */
+export async function clearAppUpdateLeftovers(directory: string, resourcesDir: string): Promise<void> {
+  const results = await Promise.allSettled(
+    [directory, stagedPath(resourcesDir), backupPath(resourcesDir)].map((target) =>
+      fs.promises.rm(target, { recursive: true, force: true }),
+    ),
+  );
+  for (const result of results) {
+    if (result.status === "rejected") console.warn("[updater] could not remove update files:", result.reason);
+  }
+}
+
+/** An install under Program Files needs the setup program, which can ask for admin rights. */
+function assertWritable(resourcesDir: string): void {
+  const probe = stagedPath(resourcesDir);
+  try {
+    fs.writeFileSync(probe, "");
+    fs.rmSync(probe);
+  } catch {
+    throw new AppUpdateUnavailable("install folder is not writable");
+  }
 }
 
 /** Old in-app updates left a full Soniq-Setup.exe in LocalAppData. Drop those copies. */
@@ -152,9 +213,11 @@ export async function downloadAppUpdate(options: {
   version: string;
   electronVersion: string;
   directory: string;
+  resourcesDir: string;
   onProgress?: (transferred: number, total: number) => void;
-}): Promise<string> {
+}): Promise<void> {
   if (process.platform !== "win32") throw new AppUpdateUnavailable("app package updates are windows-only");
+  assertWritable(options.resourcesDir);
   const manifestResponse = await request(appUpdateManifestUrl(options.version));
   if (manifestResponse.status === 404) throw new AppUpdateUnavailable("app package is not published");
   if (manifestResponse.status !== 200) throw new Error(`update manifest failed with ${manifestResponse.status}`);
@@ -178,7 +241,7 @@ export async function downloadAppUpdate(options: {
   }
   fs.rmSync(destination, { force: true });
   fs.renameSync(partial, destination);
-  return destination;
+  await stageAppUpdate(destination, options.resourcesDir);
 }
 
 function assertVersion(version: string): void {

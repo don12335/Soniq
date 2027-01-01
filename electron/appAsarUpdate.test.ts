@@ -1,16 +1,19 @@
-import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  APPLY_SCRIPT,
   AppUpdateUnavailable,
   appUpdateArchiveUrl,
   appUpdateManifestUrl,
+  clearAppUpdateLeftovers,
   clearCachedInstallers,
   parseAppUpdateManifest,
   sha512File,
-  windowsApplyScript,
+  stageAppUpdate,
 } from "./appAsarUpdate";
 
 const manifest = {
@@ -41,17 +44,65 @@ describe("app package updates", () => {
     ).toThrow(AppUpdateUnavailable);
   });
 
-  it("waits for this process, swaps app.asar, and starts Soniq again", () => {
-    const script = windowsApplyScript({
-      pid: 42,
-      zipPath: "C:\\Users\\me\\AppData\\Roaming\\Soniq\\updates\\Soniq-App-0.1.71.zip",
-      resourcesDir: "C:\\Users\\me\\AppData\\Local\\Programs\\Soniq\\resources",
-      exePath: "C:\\Users\\me\\AppData\\Local\\Programs\\Soniq\\Soniq.exe",
+  describe("applying", () => {
+    let dir: string;
+    let asar: string;
+    const exitedPid = () => spawnSync(process.execPath, ["-e", ""]).pid;
+    const apply = () => {
+      const script = path.join(dir, "apply-update.cjs");
+      fs.writeFileSync(script, APPLY_SCRIPT);
+      return spawnSync(process.execPath, [script, String(exitedPid()), asar, process.execPath]);
+    };
+
+    beforeEach(() => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), "soniq apply "));
+      asar = path.join(dir, "app.asar");
+      fs.writeFileSync(asar, "old");
     });
-    expect(script).toContain('tasklist /FI "PID eq 42"');
-    expect(script).toContain("app.asar");
-    expect(script).toContain('start "" "C:\\Users\\me\\AppData\\Local\\Programs\\Soniq\\Soniq.exe"');
-    expect(script).not.toContain("Soniq-Setup");
+    afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    it("swaps in the staged app.asar and keeps the previous one", () => {
+      fs.writeFileSync(`${asar}.next`, "new");
+      fs.writeFileSync(`${asar}.bak`, "older");
+      expect(apply().status).toBe(0);
+      expect(fs.readFileSync(asar, "utf8")).toBe("new");
+      expect(fs.readFileSync(`${asar}.bak`, "utf8")).toBe("old");
+      expect(fs.existsSync(`${asar}.next`)).toBe(false);
+    });
+
+    it("leaves the app alone when nothing is staged", () => {
+      apply();
+      expect(fs.readFileSync(asar, "utf8")).toBe("old");
+    });
+
+    it("removes leftovers but not the running app", async () => {
+      const downloads = path.join(dir, "updates");
+      fs.mkdirSync(downloads);
+      fs.writeFileSync(path.join(downloads, "Soniq-App-0.1.80.zip"), "zip");
+      fs.writeFileSync(`${asar}.bak`, "older");
+      await clearAppUpdateLeftovers(downloads, dir);
+      expect(fs.readdirSync(dir)).toEqual(["app.asar"]);
+    });
+
+    it.runIf(process.platform === "win32")("unpacks app.asar byte for byte", async () => {
+      const payload = randomBytes(300_000);
+      const source = path.join(dir, "source");
+      fs.mkdirSync(source);
+      fs.writeFileSync(path.join(source, "app.asar"), payload);
+      const zip = path.join(dir, "update.zip");
+      const tar = path.join(process.env.SystemRoot!, "System32", "tar.exe");
+      expect(spawnSync(tar, ["-a", "-c", "-f", zip, "app.asar"], { cwd: source }).status).toBe(0);
+      await stageAppUpdate(zip, dir);
+      expect(fs.readFileSync(`${asar}.next`).equals(payload)).toBe(true);
+      expect(fs.existsSync(zip)).toBe(false);
+    });
+
+    it.runIf(process.platform === "win32")("rejects a damaged archive", async () => {
+      const zip = path.join(dir, "update.zip");
+      fs.writeFileSync(zip, "not a zip");
+      await expect(stageAppUpdate(zip, dir)).rejects.toThrow("could not unpack");
+      expect(fs.existsSync(`${asar}.next`)).toBe(false);
+    });
   });
 
   it("checks a file checksum", async () => {

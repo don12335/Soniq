@@ -1121,7 +1121,7 @@
     "signed_in": "已登入 YouTube Music",
     "mirror_uploading": "正在確認 YouTube Music 帳號…",
     "mirror_progress": "正在把聆聽紀錄放進 YouTube Music（{done}/{total}）…",
-    "mirror_done": "聆聽紀錄和喜歡的歌已和 YouTube Music 互通。這個登入方式還不能建立歌單。",
+    "mirror_done": "聆聽紀錄和喜歡的歌已送到 YouTube Music。",
     "mirror_error": "連不到 YouTube Music。已經放進去的會留著，剩下的下次開啟再補。",
     "sign_in_failed": "登入失敗",
     "errors": {
@@ -1130,6 +1130,10 @@
       "incomplete": "YouTube 沒有回傳完整的登入憑證",
       "unavailable": "目前無法連上 YouTube 的登入服務"
     },
+    "show_playlists": "顯示 YouTube Music 播放清單",
+    "show_playlists_hint": "登入後在音樂庫列出你帳號裡的播放清單，只供瀏覽和播放。",
+    "playlists_error": "目前讀不到 YouTube Music 的播放清單。",
+    "liked_videos": "YouTube 上喜歡的影片",
     "sync_library": "同步喜歡與播放清單",
     "sync_library_hint": "讀取你的 YouTube Music 媒體庫，並把喜歡同步回去",
     "sync_history": "回傳聆聽紀錄",

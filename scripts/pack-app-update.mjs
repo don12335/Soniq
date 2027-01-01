@@ -13,9 +13,9 @@ if (!fs.existsSync(asar)) throw new Error(`Missing ${asar}`);
 const file = `Soniq-App-${version}.zip`;
 const destination = path.join(root, "release", file);
 fs.rmSync(destination, { force: true });
-const args = ["-a", "-c", "-f", destination, "app.asar"];
-if (fs.existsSync(path.join(resources, "app.asar.unpacked"))) args.push("app.asar.unpacked");
-const packed = spawnSync("tar", args, { cwd: resources, stdio: "inherit" });
+// the in-app updater replaces app.asar only
+if (fs.existsSync(path.join(resources, "app.asar.unpacked"))) throw new Error("app.asar.unpacked cannot be shipped in an app update");
+const packed = spawnSync("tar", ["-a", "-c", "-f", destination, "app.asar"], { cwd: resources, stdio: "inherit" });
 if (packed.status !== 0) throw new Error("Could not pack the app update");
 
 const hash = createHash("sha512");

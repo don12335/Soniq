@@ -18,6 +18,8 @@ export interface RecordPlaybackEventRequest {
   playbackSessionId: string;
   listeningSessionId: string;
   trackId: string;
+  /** The track is still playing; a final event for the same session follows. */
+  interim?: boolean;
   trackSnapshot?: Track;
   playedDurationMs: number;
   trackDurationMs?: number;

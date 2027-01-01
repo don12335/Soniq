@@ -1,7 +1,7 @@
 {
   "name": "soniq",
   "productName": "Soniq",
-  "version": "0.1.80",
+  "version": "0.1.82",
   "type": "module",
   "private": true,
   "description": "Soniq Music Player",
@@ -42,7 +42,8 @@
     ],
     "files": [
       "dist/**/*",
-      "dist-electron/**/*"
+      "dist-electron/**/*",
+      "!node_modules/**/*"
     ],
     "linux": {
       "executableName": "soniq",

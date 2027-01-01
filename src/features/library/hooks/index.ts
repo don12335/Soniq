@@ -8,6 +8,7 @@ export {
   useExternalItems,
   type EntityType,
 } from "./useExternalItems";
+export { useYoutubePlaylists } from "./useYoutubePlaylists";
 export {
   useLikedTracks,
   useLikedTrackCount,

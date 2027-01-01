@@ -13,7 +13,10 @@ import {
   usePlaylistsList,
   useExternalItems,
   useLikedTrackCount,
+  useYoutubePlaylists,
 } from "../hooks";
+import { mediaUrl } from "@/shared/api";
+import { LIKED_PLAYLIST_ID } from "@/shared/media/innertube/youtubePlaylists";
 import { AddLine } from "@mingcute/react";
 import likesCover from "@/assets/likes-cover.svg";
 import historyCover from "@/assets/history-cover.svg";
@@ -187,6 +190,7 @@ export default function LibraryPage() {
   const { data: albumItems = [] } = useExternalItems("album");
   const { data: artistItems = [] } = useExternalItems("artist");
   const { data: externalPlaylistItems = [] } = useExternalItems("playlist");
+  const { playlists: youtubePlaylists, failed: youtubeFailed } = useYoutubePlaylists();
   const { data: likedCount, isLoading: likedCountLoading } =
     useLikedTrackCount();
   const openCreatePlaylist = useModalStore((state) => state.openCreatePlaylist);
@@ -208,6 +212,25 @@ export default function LibraryPage() {
         playlist.updatedAt || playlist.createdAt || new Date().toISOString(),
     }));
   }, [playlistsData, t]);
+
+  const youtubeItems: LibraryItemViewModel[] = useMemo(() => {
+    const saved = new Set(externalPlaylistItems.map((item) => item.id));
+    return youtubePlaylists
+      .filter((playlist) => !saved.has(playlist.id))
+      .map((playlist) => ({
+        id: playlist.id,
+        title: playlist.id === LIKED_PLAYLIST_ID ? t("youtube.liked_videos") : playlist.title,
+        subtitle: [
+          "YouTube Music",
+          playlist.trackCount === undefined ? "" : t("common.tracks", { count: playlist.trackCount }),
+        ].filter(Boolean).join(" • "),
+        imageUrl: playlist.cover ? mediaUrl(playlist.cover.url) : "",
+        kind: "playlist" as const,
+        readOnly: true,
+        href: `/collection?type=playlist&id=${encodeURIComponent(playlist.id)}`,
+        addedAt: "",
+      }));
+  }, [youtubePlaylists, externalPlaylistItems, t]);
 
   const initialLoading = playlistsLoading;
 
@@ -231,21 +254,22 @@ export default function LibraryPage() {
     } else {
       return [];
     }
-    const filtered =
-      debouncedQuery.length === 0
-        ? source
-        : source.filter((item) => {
-            const haystack =
-              `${item.title} ${item.subtitle}`.toLowerCase();
-            return haystack.includes(debouncedQuery);
-          });
-
-    return sortByRecent(filtered);
+    // YouTube gives no dates, so its playlists follow in the account's own order
+    const ordered = [
+      ...sortByRecent(source),
+      ...(activeTab === "playlists" ? youtubeItems : []),
+    ];
+    return debouncedQuery.length === 0
+      ? ordered
+      : ordered.filter((item) =>
+          `${item.title} ${item.subtitle}`.toLowerCase().includes(debouncedQuery),
+        );
   }, [
     activeTab,
     debouncedQuery,
     playlistItems,
     externalPlaylistItems,
+    youtubeItems,
     albumItems,
     artistItems,
   ]);
@@ -397,6 +421,11 @@ export default function LibraryPage() {
           {activeTab === "playlists" && playlistsError ? (
             <div className="mb-[10px] text-[12px] text-accent-secondary">
               {t("playlist.error_loading")}
+            </div>
+          ) : null}
+          {activeTab === "playlists" && youtubeFailed ? (
+            <div className="mb-[10px] text-[12px] text-text-tertiary">
+              {t("youtube.playlists_error")}
             </div>
           ) : null}
           {initialLoading ? (
