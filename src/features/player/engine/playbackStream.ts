@@ -7,6 +7,7 @@ interface PlaybackStreamFormat {
   codec: string;
   bitrate: number;
   contentLength?: number;
+  durationMs?: number;
 }
 
 export interface UrlPlaybackStream extends PlaybackStreamFormat {
@@ -31,7 +32,18 @@ function toTimestamp(value: string | null | undefined): number | null {
   return Number.isFinite(time) ? time : null;
 }
 
+// googlevideo URLs carry the exact length of the file in seconds
+function durationFromUrl(url: string): number | null {
+  try {
+    const seconds = Number(new URL(url).searchParams.get("dur"));
+    return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function fromInnertubeStream(direct: ResolvedAudioStream): PlaybackStream {
+  const durationMs = durationFromUrl(direct.url);
   return {
     url: direct.url,
     mimeType: direct.mimeType,
@@ -39,6 +51,7 @@ export function fromInnertubeStream(direct: ResolvedAudioStream): PlaybackStream
     bitrate: direct.bitrate,
     expiresAtMs: toTimestamp(direct.expiresAt),
     ...(direct.contentLength ? { contentLength: direct.contentLength } : {}),
+    ...(durationMs ? { durationMs } : {}),
   };
 }
 

@@ -3,7 +3,7 @@ import { ApiError } from "@/shared/api";
 import { log } from "@/shared/utils/logger";
 import { telemetry } from "@/shared/telemetry";
 import { linerDb, audioCache } from "@/shared/storage";
-import { isStandaloneAudioFile } from "@/shared/storage/audioFormat";
+import { isStandaloneAudioFile, readMp4DurationMs } from "@/shared/storage/audioFormat";
 import type { Track } from "@/shared/types";
 import { pitchShifter } from "./pitchShifter";
 import { getCapabilities, toPlayableMediaUrl } from "@/shared/platform";
@@ -16,6 +16,8 @@ export class PlayerRuntime {
   private audio: HTMLAudioElement;
   private currentTrackId: string | null = null;
   private currentTrackDurationMs = 0;
+  // Length of the file being played, which can differ from the catalog's
+  private sourceDurationMs = 0;
   private completedCurrentTrack = false;
   private loggedDurationMismatch = false;
   private loadEpoch = 0;
@@ -246,7 +248,7 @@ export class PlayerRuntime {
       const timeline = this.iosTimeline(audioEl);
       if (timeline) {
         if (!this.loggedDurationMismatch) {
-          log("yellow", "audio", `iOS duration mismatch: media ${Math.round(audioEl.duration)}s, catalog ${Math.round(timeline.durationMs / 1000)}s`);
+          log("yellow", "audio", `iOS duration mismatch: media ${Math.round(audioEl.duration)}s, song ${Math.round(timeline.durationMs / 1000)}s`);
           this.loggedDurationMismatch = true;
         }
         usePlayerStore.getState().setDuration(timeline.durationMs);
@@ -259,7 +261,7 @@ export class PlayerRuntime {
     audioEl.addEventListener("waiting", () => {
       if (this.isResetting || audioEl !== this.audio) return;
       const timeline = this.iosTimeline(audioEl);
-      if (timeline?.ended) {
+      if (timeline && timeline.positionMs >= timeline.durationMs - 500) {
         this.finishTrack(audioEl, "iOS stream stopped at media end");
         return;
       }
@@ -373,27 +375,6 @@ export class PlayerRuntime {
     });
   }
 
-  /**
-   * WebKit sometimes reports about twice the song length. Ending when currentTime
-   * hits the catalog length then cuts the song in half. Scale the clock onto the
-   * catalog instead, and finish only at the end of the media.
-   */
-  private uiPositionToMediaSeconds(positionMs: number): number {
-    const catalogMs = this.currentTrackDurationMs;
-    const mediaDuration = this.audio.duration;
-    if (
-      !getCapabilities().mediaProxy ||
-      catalogMs <= 0 ||
-      !Number.isFinite(mediaDuration) ||
-      mediaDuration <= 0
-    ) {
-      return positionMs / 1000;
-    }
-    const excessMs = Math.max(10_000, catalogMs * 0.2);
-    if (mediaDuration * 1000 <= catalogMs + excessMs) return positionMs / 1000;
-    return (positionMs / catalogMs) * mediaDuration;
-  }
-
   private clearSeekHold() {
     this.pendingSeekUiMs = null;
     this.pendingSeekMediaSec = null;
@@ -405,7 +386,7 @@ export class PlayerRuntime {
 
   private holdSeekPosition(positionMs: number) {
     this.pendingSeekUiMs = positionMs;
-    this.pendingSeekMediaSec = this.uiPositionToMediaSeconds(positionMs);
+    this.pendingSeekMediaSec = positionMs / 1000;
     if (this.seekHoldTimer) clearTimeout(this.seekHoldTimer);
     this.seekHoldTimer = setTimeout(() => {
       this.seekHoldTimer = null;
@@ -427,18 +408,24 @@ export class PlayerRuntime {
     }, 1200);
   }
 
+  /**
+   * YouTube's AAC files carry the full length in the header and again in the fragments, and
+   * iOS adds the two up: audio.duration is twice the song while currentTime stays in real
+   * seconds. Everything after the real length is silence, so the song has to end there.
+   */
   private iosTimeline(audioEl: HTMLAudioElement): { positionMs: number; durationMs: number; ended: boolean } | null {
-    if (!getCapabilities().mediaProxy || this.currentTrackDurationMs <= 0) return null;
+    if (!getCapabilities().mediaProxy) return null;
+    const durationMs = this.sourceDurationMs || this.currentTrackDurationMs;
     const mediaDurationMs = audioEl.duration * 1000;
-    if (!Number.isFinite(mediaDurationMs) || mediaDurationMs <= 0) return null;
-    const catalogMs = this.currentTrackDurationMs;
-    const excessMs = Math.max(10_000, catalogMs * 0.2);
-    if (mediaDurationMs <= catalogMs + excessMs) return null;
-    const positionMs = Math.min(catalogMs, (audioEl.currentTime * 1000 * catalogMs) / mediaDurationMs);
+    if (durationMs <= 0 || !Number.isFinite(mediaDurationMs) || mediaDurationMs <= 0) return null;
+    // The catalog length can be a little off from the file, so it needs more slack
+    const excessMs = this.sourceDurationMs ? Math.max(1_000, durationMs * 0.1) : Math.max(10_000, durationMs * 0.2);
+    if (mediaDurationMs <= durationMs + excessMs) return null;
+    const positionMs = Math.round(audioEl.currentTime * 1000);
     return {
-      positionMs,
-      durationMs: catalogMs,
-      ended: audioEl.currentTime * 1000 >= mediaDurationMs - 750,
+      positionMs: Math.min(durationMs, positionMs),
+      durationMs,
+      ended: positionMs >= durationMs + (this.sourceDurationMs ? 0 : 750),
     };
   }
 
@@ -804,6 +791,7 @@ export class PlayerRuntime {
     this.backgroundCacheAbortController = null;
     this.currentTrackId = null;
     this.currentTrackDurationMs = 0;
+    this.sourceDurationMs = 0;
     this.completedCurrentTrack = false;
     this.crossfadeRequested = false;
     this.currentSessionExpiresAt = null;
@@ -862,13 +850,13 @@ export class PlayerRuntime {
       this.holdSeekPosition(positionMs);
       try {
         if (this.audio.readyState >= 1) {
-          this.audio.currentTime = this.uiPositionToMediaSeconds(positionMs);
+          this.audio.currentTime = positionMs / 1000;
         } else {
           this.audio.addEventListener(
             "loadedmetadata",
             () => {
               try {
-                this.audio.currentTime = this.uiPositionToMediaSeconds(positionMs);
+                this.audio.currentTime = positionMs / 1000;
               } catch {}
             },
             { once: true },
@@ -927,6 +915,7 @@ export class PlayerRuntime {
     }
     this.currentTrackId = track.id;
     this.currentTrackDurationMs = track.durationMs ?? 0;
+    this.sourceDurationMs = 0;
     this.completedCurrentTrack = false;
     this.crossfadeRequested = false;
     this.loggedDurationMismatch = false;
@@ -957,6 +946,11 @@ export class PlayerRuntime {
       if (cachedAudio && isValidCachedBlob) {
         this.currentSessionExpiresAt = null;
         void linerDb.putTrack(track);
+        if (getCapabilities().mediaProxy) {
+          const durationMs = await readMp4DurationMs(cachedAudio.blob);
+          if (epoch !== this.loadEpoch || controller.signal.aborted) return;
+          this.sourceDurationMs = durationMs ?? 0;
+        }
         const blobUrl = URL.createObjectURL(cachedAudio.blob);
         this.activeBlobUrl = blobUrl;
         if (getCapabilities().mediaProxy) {
@@ -1026,6 +1020,7 @@ export class PlayerRuntime {
       const streamCodec = stream.codec;
       const streamBitrate = stream.bitrate;
       this.currentSessionExpiresAt = stream.expiresAtMs;
+      this.sourceDurationMs = stream.durationMs ?? 0;
       log("cyan", "playback", `resolved stream for ${track.title}`);
       if (this.activeBlobUrl) {
         URL.revokeObjectURL(this.activeBlobUrl);
@@ -1144,7 +1139,7 @@ export class PlayerRuntime {
       if (epoch !== this.loadEpoch) return;
       this.holdSeekPosition(positionMs);
       try {
-        this.audio.currentTime = this.uiPositionToMediaSeconds(positionMs);
+        this.audio.currentTime = positionMs / 1000;
       } catch {
         // Media not seekable yet — ignore
       }
@@ -1247,13 +1242,13 @@ export class PlayerRuntime {
     this.holdSeekPosition(positionMs);
     try {
       if (this.audio.readyState >= 1) {
-        this.audio.currentTime = this.uiPositionToMediaSeconds(positionMs);
+        this.audio.currentTime = positionMs / 1000;
       } else {
         this.audio.addEventListener(
           "loadedmetadata",
           () => {
             try {
-              this.audio.currentTime = this.uiPositionToMediaSeconds(positionMs);
+              this.audio.currentTime = positionMs / 1000;
             } catch {}
           },
           { once: true },
