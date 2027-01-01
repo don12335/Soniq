@@ -36,4 +36,6 @@ pnpm run electron:build:win
 
 安裝版啟動後會檢查 [Soniq GitHub Releases](https://github.com/don12335/Soniq/releases) 的最新正式版本；也能在「設定 → 關於 → 檢查更新」手動檢查。有新版時由使用者決定是否下載及安裝。發佈時版本號、Git tag 與安裝檔名稱必須一致，例如 `0.1.41` 對應 `v0.1.41`。推送 tag 後，`.github/workflows/release.yml` 會建置 Windows 安裝檔、更新中繼資料與免安裝 ZIP，然後建立 GitHub Release。
 
+應用程式內更新只下載 `Soniq-App-<版本>.zip`（壓縮後的 `app.asar`），校驗後在重新啟動時替換。只有 Electron 版本改變、缺少這個更新包，或安裝資料夾沒有寫入權限時，才會改為下載完整安裝檔。
+
 

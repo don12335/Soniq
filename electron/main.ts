@@ -37,9 +37,10 @@ import { TouchBarManager } from "./touchbar.js";
 import { ThumbarController } from "./thumbar.js";
 import {
   AppUpdateUnavailable,
+  clearAppUpdateLeftovers,
   clearCachedInstallers,
   downloadAppUpdate,
-  launchWindowsAppUpdate,
+  launchAppUpdate,
 } from "./appAsarUpdate.js";
 import { OverlayManager } from "./overlay.js";
 import { BundleManager } from "./bundle-manager.js";
@@ -1262,7 +1263,7 @@ if (!gotTheLock) {
     autoUpdater.allowDowngrade = false;
     let downloadingUpdate = false;
     let availableUpdateVersion: string | null = null;
-    let stagedAppUpdate: string | null = null;
+    let appUpdateStaged = false;
     const updateDir = path.join(app.getPath("userData"), "updates");
 
     if (app.isPackaged && process.env.LOCALAPPDATA) {
@@ -1272,6 +1273,8 @@ if (!gotTheLock) {
         console.warn("[updater] could not remove cached installers:", err);
       }
     }
+
+    if (app.isPackaged) void clearAppUpdateLeftovers(updateDir, process.resourcesPath);
 
     autoUpdater.on("update-available", (info) => {
       availableUpdateVersion = info.version;
@@ -1332,10 +1335,11 @@ if (!gotTheLock) {
       if (version && process.platform === "win32") {
         try {
           downloadingUpdate = true;
-          stagedAppUpdate = await downloadAppUpdate({
+          await downloadAppUpdate({
             version,
             electronVersion: process.versions.electron,
             directory: updateDir,
+            resourcesDir: process.resourcesPath,
             onProgress: (transferred, total) => {
               const percent = total > 0 ? Math.round((transferred / total) * 1000) / 10 : 0;
               mainWindow?.webContents.send("updater:download-progress", {
@@ -1347,11 +1351,12 @@ if (!gotTheLock) {
             },
           });
           downloadingUpdate = false;
+          appUpdateStaged = true;
           mainWindow?.webContents.send("updater:update-downloaded", { version });
           return { success: true };
         } catch (err: unknown) {
           downloadingUpdate = false;
-          stagedAppUpdate = null;
+          appUpdateStaged = false;
           if (!(err instanceof AppUpdateUnavailable)) {
             const message = err instanceof Error ? err.message : "Failed to download update";
             return { success: false, error: message };
@@ -1369,18 +1374,15 @@ if (!gotTheLock) {
       }
     });
 
-    ipcMain.handle("updater:quit-and-install", () => {
+    ipcMain.handle("updater:quit-and-install", async () => {
       if (!app.isPackaged) return false;
-      if (stagedAppUpdate) {
-        const zipPath = stagedAppUpdate;
-        setImmediate(() => {
-          launchWindowsAppUpdate({
-            zipPath,
-            resourcesDir: process.resourcesPath,
-            exePath: process.execPath,
-          });
-          app.quit();
+      if (appUpdateStaged) {
+        await launchAppUpdate({
+          directory: updateDir,
+          resourcesDir: process.resourcesPath,
+          exePath: process.execPath,
         });
+        setImmediate(() => app.quit());
         return true;
       }
       setImmediate(() => {
