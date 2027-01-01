@@ -14,6 +14,8 @@ export interface LibraryItemViewModel {
   addedAt: string;
   trackCount?: number;
   isOwned?: boolean;
+  /** Read from the YouTube account, so the library cannot remove it. */
+  readOnly?: boolean;
 }
 export type LibrarySortOption = "recent" | "title" | "creator";
 

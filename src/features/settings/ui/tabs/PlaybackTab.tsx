@@ -3,6 +3,7 @@ import { isMobileLayout, isNative } from "@/shared/platform";
 import { useTranslation } from "@/languages";
 import { usePlayerStore } from "@/features/player";
 import { useVideoStore } from "@/features/video";
+import { useYoutubePlaylistsStore } from "@/features/library";
 import { ToggleSwitch } from "@/shared/ui";
 import { SettingRow, SettingSection, SegmentedControl } from "../controls";
 
@@ -33,6 +34,8 @@ export function PlaybackTab({ searchQuery }: { searchQuery?: string }) {
   );
   const videoEnabled = useVideoStore((state) => state.enabled);
   const setVideoEnabled = useVideoStore((state) => state.setEnabled);
+  const showYoutubePlaylists = useYoutubePlaylistsStore((state) => state.enabled);
+  const setShowYoutubePlaylists = useYoutubePlaylistsStore((state) => state.setEnabled);
 
   useEffect(() => {
     setMounted(true);
@@ -62,6 +65,15 @@ export function PlaybackTab({ searchQuery }: { searchQuery?: string }) {
         descKey="video.setting_hint"
         searchQuery={searchQuery}
         control={<ToggleSwitch checked={videoEnabled} onChange={setVideoEnabled} />}
+      />
+
+      <SettingRow
+        title={t("youtube.show_playlists")}
+        description={t("youtube.show_playlists_hint")}
+        titleKey="youtube.show_playlists"
+        descKey="youtube.show_playlists_hint"
+        searchQuery={searchQuery}
+        control={<ToggleSwitch checked={showYoutubePlaylists} onChange={setShowYoutubePlaylists} />}
       />
 
       {/* touch screens play on tap, there is no double click */}

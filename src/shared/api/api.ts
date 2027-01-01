@@ -16,11 +16,11 @@ import { streamClientLyrics } from "./clientLyrics";
 import * as localHistory from "./localHistory";
 import {
   likeOnYoutube,
-  mirrorPlaylist,
-  mirrorPlaylistTrack,
-  reportListen,
+  mirrorListen,
   unlikeOnYoutube,
 } from "@/shared/media/innertube/youtubeMirror";
+import { isSignedInToYoutube } from "@/shared/media/innertube/youtubeAuth";
+import { fetchYoutubePlaylist, isYoutubeAccountPlaylist } from "@/shared/media/innertube/youtubePlaylists";
 import type { Track } from "@/shared/contracts";
 import { telemetry } from "@/shared/telemetry";
 import type {
@@ -732,8 +732,12 @@ export const api = {
   },
 
   getPlaylist(id: string): Promise<ApiCatalogPlaylistDetails> {
+    if (isSignedInToYoutube() && isYoutubeAccountPlaylist(id)) return fetchYoutubePlaylist(id);
     return clientCatalog.getPlaylist(id, () =>
-      request<ApiCatalogPlaylistDetails>(`/v1/playlists/${encodeURIComponent(id)}`),
+      // not public: it may be one of the account's own playlists
+      isSignedInToYoutube()
+        ? fetchYoutubePlaylist(id)
+        : request<ApiCatalogPlaylistDetails>(`/v1/playlists/${encodeURIComponent(id)}`),
     );
   },
 
@@ -821,15 +825,10 @@ export const api = {
     description?: string;
     isPublic?: boolean;
   }): Promise<ApiUserPlaylist> {
-    const created = isGuest()
-      ? Promise.resolve(guestLibrary.createPlaylist(input))
-      : request<ApiUserPlaylist>("/v1/me/playlists", {
-          method: "POST",
-          body: JSON.stringify(input),
-        });
-    return created.then((playlist) => {
-      void mirrorPlaylist(playlist.id, playlist.title).catch(() => undefined);
-      return playlist;
+    if (isGuest()) return Promise.resolve(guestLibrary.createPlaylist(input));
+    return request<ApiUserPlaylist>("/v1/me/playlists", {
+      method: "POST",
+      body: JSON.stringify(input),
     });
   },
 
@@ -872,7 +871,6 @@ export const api = {
         throw new ApiError(409, "Track already in playlist", "CONFLICT");
       }
       if (result.status === "not_found") guestNotFound();
-      void mirrorPlaylistTrack(playlistId, trackId).catch(() => undefined);
       return result.item;
     }
     const track = snapshot ?? (await clientCatalog.resolveSnapshot(trackId));
@@ -990,9 +988,11 @@ export const api = {
 
   // listening history stays on this device
   recordPlaybackEvent(payload: RecordPlaybackEventRequest): Promise<void> {
-    localHistory.recordPlayback(payload);
+    const entryId = localHistory.recordPlayback(payload);
     const trackId = payload.trackSnapshot?.id;
-    if (trackId) void reportListen(trackId, payload.playedDurationMs).catch(() => undefined);
+    if (entryId && trackId && !payload.interim) {
+      void mirrorListen(entryId, trackId, payload.playedDurationMs).catch(() => undefined);
+    }
     return Promise.resolve();
   },
 
