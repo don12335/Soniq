@@ -56,6 +56,12 @@ describe("resolvePlaybackStream for youtube ids", () => {
     expect(mocks.resolveSoundCloudStream).not.toHaveBeenCalled();
   });
 
+  it("takes the file length from the googlevideo url", async () => {
+    mocks.resolveDirectAudioStream.mockResolvedValue({ ...directStream, url: `${directStream.url}&dur=213.089` });
+
+    expect(await resolvePlaybackStream(track("dQw4w9WgXcQ"))).toMatchObject({ durationMs: 213_089 });
+  });
+
   it("surfaces the innertube error when youtube cannot play the track", async () => {
     mocks.resolveDirectAudioStream.mockRejectedValue(new Error("LOGIN_REQUIRED"));
 

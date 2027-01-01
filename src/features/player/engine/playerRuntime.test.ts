@@ -109,7 +109,7 @@ describe("PlayerRuntime — status must always match the real audio state", () =
 });
 
 describe("PlayerRuntime iOS media duration", () => {
-  it("scales a doubled iOS duration onto the song and advances at the end of the media", () => {
+  it("keeps real time and advances at the song's end when iOS reports twice the duration", () => {
     const iosTrack = { ...track, durationMs: 189_000 };
     Object.defineProperty(window, "Capacitor", {
       configurable: true,
@@ -121,6 +121,7 @@ describe("PlayerRuntime iOS media duration", () => {
       audio: HTMLAudioElement;
       currentTrackId: string | null;
       currentTrackDurationMs: number;
+      sourceDurationMs: number;
       completedCurrentTrack: boolean;
       onEnded?: () => void;
     };
@@ -129,28 +130,32 @@ describe("PlayerRuntime iOS media duration", () => {
     const onEnded = vi.fn();
     runtime.currentTrackId = iosTrack.id;
     runtime.currentTrackDurationMs = iosTrack.durationMs;
+    // the file runs slightly longer than the catalog says
+    runtime.sourceDurationMs = 190_000;
     runtime.completedCurrentTrack = false;
     runtime.onEnded = onEnded;
     usePlayerStore.setState({ status: "playing", currentTrack: iosTrack, durationMs: iosTrack.durationMs, dispatch });
-    Object.defineProperty(audio, "duration", { configurable: true, value: 378 });
+    Object.defineProperty(audio, "duration", { configurable: true, value: 380 });
     Object.defineProperty(audio, "currentTime", { configurable: true, value: 189 });
     Object.defineProperty(audio, "paused", { configurable: true, value: false });
     vi.spyOn(audio, "pause").mockImplementation(() => {});
 
     try {
       audio.dispatchEvent(new Event("durationchange"));
-      expect(usePlayerStore.getState().durationMs).toBe(189_000);
+      expect(usePlayerStore.getState().durationMs).toBe(190_000);
       audio.dispatchEvent(new Event("timeupdate"));
-      expect(usePlayerStore.getState().positionMs).toBe(94_500);
+      expect(usePlayerStore.getState().positionMs).toBe(189_000);
       expect(dispatch).not.toHaveBeenCalled();
 
-      Object.defineProperty(audio, "currentTime", { configurable: true, value: 377.4 });
+      Object.defineProperty(audio, "currentTime", { configurable: true, value: 190.1 });
+      audio.dispatchEvent(new Event("timeupdate"));
       audio.dispatchEvent(new Event("timeupdate"));
       expect(dispatch).toHaveBeenCalledExactlyOnceWith({ type: "SKIP_NEXT", isAutoEnd: true });
       expect(onEnded).toHaveBeenCalledTimes(1);
     } finally {
       runtime.currentTrackId = null;
       runtime.currentTrackDurationMs = 0;
+      runtime.sourceDurationMs = 0;
       runtime.onEnded = undefined;
       for (const key of ["duration", "currentTime", "paused"]) Reflect.deleteProperty(audio, key);
       Reflect.deleteProperty(window, "Capacitor");
@@ -161,6 +166,39 @@ describe("PlayerRuntime iOS media duration", () => {
 });
 
 describe("PlayerRuntime iOS seek", () => {
+  it("seeks to the real second when iOS reports twice the duration", () => {
+    Object.defineProperty(window, "Capacitor", {
+      configurable: true,
+      value: { isNativePlatform: () => true, getPlatform: () => "ios" },
+    });
+    resetCapabilitiesForTests();
+    const runtime = playerRuntime as unknown as {
+      audio: HTMLAudioElement;
+      currentTrackId: string | null;
+      currentTrackDurationMs: number;
+      clearSeekHold: () => void;
+    };
+    const audio = runtime.audio;
+    runtime.currentTrackId = track.id;
+    runtime.currentTrackDurationMs = track.durationMs;
+    Object.defineProperty(audio, "src", { configurable: true, value: "soniq-media://stream" });
+    Object.defineProperty(audio, "readyState", { configurable: true, value: 1 });
+    Object.defineProperty(audio, "duration", { configurable: true, value: 200 });
+    Object.defineProperty(audio, "currentTime", { configurable: true, writable: true, value: 12 });
+
+    try {
+      playerRuntime!.seek(60_000);
+      expect(audio.currentTime).toBe(60);
+    } finally {
+      runtime.clearSeekHold();
+      runtime.currentTrackId = null;
+      runtime.currentTrackDurationMs = 0;
+      for (const key of ["src", "readyState", "duration", "currentTime"]) Reflect.deleteProperty(audio, key);
+      Reflect.deleteProperty(window, "Capacitor");
+      resetCapabilitiesForTests();
+    }
+  });
+
   it("keeps the dragged position while iOS has not moved the audio yet", () => {
     Object.defineProperty(window, "Capacitor", {
       configurable: true,
